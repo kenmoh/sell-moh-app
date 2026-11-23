@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { listCarts } from "@/api/cart";
 import AppView from "@/components/app-view";
 import { Colors } from "@/constants/theme";
@@ -73,7 +74,7 @@ const OpenCarts = () => {
 
       <View style={styles.cartRight}>
         <Text style={[styles.cartTotal, { color: colors.text }]}>
-          ₦{item.total.toLocaleString()}
+          {activeSymbol()}{item.total.toLocaleString()}
         </Text>
         <Text style={[styles.cartCount, { color: colors.textSecondary }]}>
           {item.item_count} {item.item_count === 1 ? "item" : "items"}

@@ -1,4 +1,7 @@
+import { activeSymbol } from "@/lib/currency";
+import { fetchPlanLimits } from "@/api/billing";
 import { createDocument, getDocuments } from "@/api/document";
+import { QuotaIndicator, useLimitErrorToast } from "@/components/quota-indicator";
 import AddDocumentSheet from "@/components/add-document-sheet";
 import { Button } from "@/components/button";
 import Pill from "@/components/pill";
@@ -18,6 +21,7 @@ import { Lucide } from "@react-native-vector-icons/lucide";
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
@@ -72,7 +76,7 @@ const typeConfig: Record<
   },
 };
 
-const formatCurrency = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const formatCurrency = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 
 const DocumentListScreen = () => {
   const insets = useSafeAreaInsets();
@@ -116,27 +120,41 @@ const DocumentListScreen = () => {
   });
 
   useApiErrorToast({ isError, error, title: "Couldn't load documents" });
+  const { data: limits } = useQuery({
+    queryKey: ["billing-limits"],
+    queryFn: fetchPlanLimits,
+  });
 
   const documents: Document[] = useMemo(
     () => documentPages?.pages.flatMap((page) => page.data) ?? [],
     [documentPages],
   );
 
+  const limitError = useLimitErrorToast();
   const createMutation = useMutation({
     mutationFn: (payload: DocumentCreateRequest) => createDocument(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["documents"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       toast.success("Document created", "Document created successfully");
     },
   });
 
   const handleCreate = async (payload: DocumentCreateRequest) => {
-    await createMutation.mutateAsync({
-      ...payload,
-      tenant_id: user?.business_id ?? "",
-      actor_id: user?.user_id ?? "",
-      store_id: activeStoreId ?? undefined,
-    });
+    try {
+      await createMutation.mutateAsync({
+        ...payload,
+        tenant_id: user?.business_id ?? "",
+        actor_id: user?.user_id ?? "",
+        store_id: activeStoreId ?? undefined,
+      });
+    } catch (err: any) {
+      if (/limit reached/i.test(err?.message ?? "")) {
+        limitError(err.message, "Document limit reached");
+      } else {
+        toast.error("Couldn't create document", err?.message ?? "Please try again");
+      }
+    }
   };
 
   const filtered = useMemo(() => {
@@ -189,6 +207,11 @@ const DocumentListScreen = () => {
           />
         ))}
       </PillRow>
+      <QuotaIndicator
+        used={limits?.documents.used ?? 0}
+        limit={limits?.documents.limit}
+        label="docs / period"
+      />
     </View>
   );
 

@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   fetchPayablePayments,
   fetchReceivablePayments,
@@ -67,7 +68,7 @@ const PaymentHistorySheet = ({
         {label} Payments
       </Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        {itemName} — ₦{Number(totalPaid || 0).toLocaleString()} received
+        {itemName} — {activeSymbol()}{Number(totalPaid || 0).toLocaleString()} received
       </Text>
 
       {isPending ? (
@@ -110,7 +111,7 @@ const PaymentHistorySheet = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.amount, { color: colors.text }]}>
-                  ₦{Number(item.amount).toLocaleString()}
+                  {activeSymbol()}{Number(item.amount).toLocaleString()}
                 </Text>
                 <Text style={[styles.date, { color: colors.textSecondary }]}>
                   {formatDate(item.payment_date)}

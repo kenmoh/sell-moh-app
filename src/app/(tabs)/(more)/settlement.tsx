@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   createSettlementLink,
   fetchSettlement,
@@ -25,7 +26,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const formatCurrency = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const formatCurrency = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 
 const methodColors: Record<string, { color: string; bg: string }> = {
   cash: { color: "#059669", bg: "rgba(5, 150, 105, 0.12)" },

@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchSales, fetchSalesSummary } from "@/api/sales";
 import { Button } from "@/components/button";
 import OrderCard from "@/components/order-card";
@@ -284,7 +285,7 @@ const SalesScreen = () => {
                     </Text>
                   </View>
                   <Text style={[styles.statValueText, { color: colors.text }]}>
-                    ₦{totalRevenue.toLocaleString()}
+                    {activeSymbol()}{totalRevenue.toLocaleString()}
                   </Text>
                 </Pressable>
 

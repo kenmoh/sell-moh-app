@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchTrialBalance } from "@/api/accounting";
 import InfoTooltip from "@/components/info-tooltip";
 import StoreSwitcher from "@/components/store-switcher";
@@ -80,10 +81,10 @@ const TrialBalance = () => {
         </View>
         <View style={styles.rowRight}>
           <Text style={[styles.debitCol, { color: "#10b981" }]}>
-            {item.debit > 0 ? `₦${item.debit.toLocaleString()}` : "-"}
+            {item.debit > 0 ? `${activeSymbol()}${item.debit.toLocaleString()}` : "-"}
           </Text>
           <Text style={[styles.creditCol, { color: "#ef4444" }]}>
-            {item.credit > 0 ? `₦${item.credit.toLocaleString()}` : "-"}
+            {item.credit > 0 ? `${activeSymbol()}${item.credit.toLocaleString()}` : "-"}
           </Text>
         </View>
       </View>
@@ -220,10 +221,10 @@ const TrialBalance = () => {
                 </Text>
                 <View style={styles.totalAmounts}>
                   <Text style={[styles.totalDebit, { color: "#10b981" }]}>
-                    ₦{totalDebit.toLocaleString()}
+                    {activeSymbol()}{totalDebit.toLocaleString()}
                   </Text>
                   <Text style={[styles.totalCredit, { color: "#ef4444" }]}>
-                    ₦{totalCredit.toLocaleString()}
+                    {activeSymbol()}{totalCredit.toLocaleString()}
                   </Text>
                 </View>
               </View>

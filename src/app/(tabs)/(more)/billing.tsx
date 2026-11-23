@@ -3,21 +3,27 @@ import {
   createBillingSettleLink,
   createWalletFundingLink,
   fetchBillableTransactions,
+  fetchFeeTiers,
   fetchInvoices,
   fetchPublicPlans,
   fetchSubscription,
+  fetchUpgradeQuote,
   fetchWallet,
   fetchWalletTransactions,
   formatCurrency,
+  payUpgrade,
+  setAutoDebit,
   type BillingInvoice,
 } from "@/api/billing";
+import { useToast } from "@/hooks/use-toast";
+import { Host, Switch } from "@expo/ui";
+import { useCurrency } from "@/lib/currency-context";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   Pressable,
@@ -45,10 +51,7 @@ const BillingScreen = () => {
     queryFn: fetchSubscription,
   });
 
-  const {
-    data: publicPlans,
-    isError: plansError,
-  } = useQuery({
+  const { data: publicPlans } = useQuery({
     queryKey: ["billing-public-plans"],
     queryFn: fetchPublicPlans,
   });
@@ -86,6 +89,13 @@ const BillingScreen = () => {
   });
 
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const { currency } = useCurrency();
+
+  const { data: feeTiers } = useQuery({
+    queryKey: ["pricing-fee-tiers"],
+    queryFn: fetchFeeTiers,
+  });
 
   const changePlanMutation = useMutation({
     mutationFn: (slug: string) => changePlan({ plan_slug: slug }),
@@ -105,15 +115,56 @@ const BillingScreen = () => {
 
   const linkMutation = useMutation({
     mutationFn: createBillingSettleLink,
-    onSuccess: () => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+      void Linking.openURL(result.link);
     },
   });
 
-  const [fundAmount, setFundAmount] = useState("");
-  const [openFund, setOpenFund] = useState(false);
-  const [openLink, setOpenLink] = useState(false);
+  const autoDebitMutation = useMutation({
+    mutationFn: (enabled: boolean) => setAutoDebit(enabled),
+    onSuccess: (_data, enabled) => {
+      void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+      toast.success("Auto debit", enabled ? "Enabled" : "Disabled");
+    },
+    onError: (error: any) => toast.error("Couldn't update auto debit", error.message),
+  });
+
   const [selectedPlan, setSelectedPlan] = useState("");
+  const [fundAmount, setFundAmount] = useState("");
+  const [upgradeInterval, setUpgradeInterval] = useState<"monthly" | "annual">("monthly");
+
+  const { data: upgradeQuote } = useQuery({
+    queryKey: ["upgrade-quote", selectedPlan, upgradeInterval],
+    queryFn: () => fetchUpgradeQuote(selectedPlan, upgradeInterval),
+    enabled: !!selectedPlan,
+  });
+
+  const upgradeMutation = useMutation({
+    mutationFn: (method: "wallet" | "gateway") =>
+      payUpgrade(selectedPlan, upgradeInterval, method),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+      void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+      void queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
+      if (result.status === "pending" && result.link) {
+        void Linking.openURL(result.link);
+        toast.info("Payment opened", "Your plan activates once payment is confirmed");
+      } else if (result.status === "completed") {
+        toast.success("Plan upgraded", `Paid ${formatCurrency(result.amount, currency)}`);
+      } else {
+        toast.success("Plan change scheduled", "Takes effect next billing period");
+      }
+      setSelectedPlan("");
+    },
+    onError: (error: any) => {
+      if (/limit reached/i.test(error?.message ?? "")) {
+        toast.error("Plan limit", error.message);
+      } else {
+        toast.error("Couldn't upgrade plan", error.message);
+      }
+    },
+  });
 
   const sub = subscription;
   const pendingBalance = sub?.accrued_debt ?? 0;
@@ -143,19 +194,6 @@ const BillingScreen = () => {
     },
     []
   );
-
-  const handleFund = () => {
-    const amount = Number(fundAmount);
-    if (!amount || amount <= 0) return;
-    fundMutation.mutate(amount);
-    setFundAmount("");
-    setOpenFund(false);
-  };
-
-  const handleLink = () => {
-    linkMutation.mutate();
-    setOpenLink(false);
-  };
 
   if (
     subError ||
@@ -220,8 +258,19 @@ const BillingScreen = () => {
             Accrued debt: {formatCurrency(pendingBalance)}
           </Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Debt cap: {formatCurrency(sub.debt_cap)}
+            Debt cap: {formatCurrency(sub.debt_cap, currency)}
           </Text>
+          <View style={[styles.linkRow, { marginTop: 8 }]}>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Auto debit
+            </Text>
+            <Host matchContents>
+              <Switch
+                value={sub.auto_debit_enabled}
+                onValueChange={(v) => autoDebitMutation.mutate(v)}
+              />
+            </Host>
+          </View>
         </View>
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
@@ -230,8 +279,23 @@ const BillingScreen = () => {
             {formatCurrency(wallet?.balance ?? 0)}
           </Text>
           <Text style={styles.meta}>{wallet?.currency ?? "NGN"}</Text>
+          <TextInput
+            style={[styles.input, { color: colors.text, marginTop: 8 }]}
+            placeholder="Amount to fund"
+            keyboardType="numeric"
+            value={fundAmount}
+            onChangeText={setFundAmount}
+          />
           <Pressable
-            onPress={() => setOpenFund(true)}
+            onPress={() => {
+              const amount = Number(fundAmount);
+              if (amount > 0) {
+                fundMutation.mutate(amount);
+                setFundAmount("");
+              } else {
+                toast.error("Enter an amount", "Enter a valid amount to fund");
+              }
+            }}
             style={[styles.linkRow, { marginTop: 8 }]}
           >
             <Lucide name="plus" size={14} color={colors.buttonPrimary} />
@@ -241,7 +305,7 @@ const BillingScreen = () => {
           </Pressable>
           {canPay && (
             <Pressable
-              onPress={() => setOpenLink(true)}
+              onPress={() => linkMutation.mutate()}
               style={[styles.linkRow, { marginTop: 6 }]}
             >
               <Lucide name="alert-circle" size={14} color="#DC2626" />
@@ -264,26 +328,124 @@ const BillingScreen = () => {
         </View>
       </View>
 
-      {/* Plan Change */}
+      {/* Plan Change / Upgrade */}
       <View style={[styles.section, { backgroundColor: colors.card }]}>
         <Text style={styles.sectionTitle}>Change Plan</Text>
         <Text style={styles.sectionSub}>
-          Plan changes take effect at the start of your next 30-day billing
-          period. No proration — your current period is unaffected.
+          Upgrade now to activate immediately — pay from your wallet or with a
+          card. Downgrades take effect at the next billing period.
         </Text>
         <TextInput
           style={[styles.input, { color: colors.text }]}
-          placeholder="e.g. basic, pro"
+          placeholder="Plan slug — e.g. basic, pro"
           value={selectedPlan}
           onChangeText={setSelectedPlan}
         />
+
+        {!!selectedPlan && (
+          <>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+              {(["monthly", "annual"] as const).map((interval) => (
+                <Pressable
+                  key={interval}
+                  onPress={() => setUpgradeInterval(interval)}
+                  style={[
+                    styles.intervalButton,
+                    upgradeInterval === interval && { backgroundColor: colors.buttonPrimary },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.intervalText,
+                      upgradeInterval === interval && { color: "#fff" },
+                    ]}
+                  >
+                    {interval === "monthly" ? "Monthly" : "Annual"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {upgradeQuote && (
+              <View style={[styles.breakdownCard, { marginTop: 10 }]}>
+                {upgradeInterval === "annual" && (
+                  <>
+                    <View style={styles.breakdownRow}>
+                      <Text style={styles.breakdownLabel}>
+                        12 months at {formatCurrency(upgradeQuote.base_price / 12)}/mo
+                      </Text>
+                      <Text style={styles.breakdownValue}>
+                        {formatCurrency(upgradeQuote.base_price)}
+                      </Text>
+                    </View>
+                    {upgradeQuote.discount_amount > 0 && (
+                      <View style={styles.breakdownRow}>
+                        <Text style={styles.breakdownLabel}>
+                          Annual discount ({upgradeQuote.discount_pct}%)
+                        </Text>
+                        <Text style={[styles.breakdownFee, { color: "#059669" }]}>
+                          −{formatCurrency(upgradeQuote.discount_amount)}
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                )}
+                <View style={styles.breakdownRow}>
+                  <Text style={styles.breakdownLabel}>Plan price</Text>
+                  <Text style={styles.breakdownValue}>{formatCurrency(upgradeQuote.gross)}</Text>
+                </View>
+                {upgradeQuote.credit > 0 && (
+                  <View style={styles.breakdownRow}>
+                    <Text style={styles.breakdownLabel}>Unused-time credit</Text>
+                    <Text style={[styles.breakdownFee, { color: "#059669" }]}>
+                      −{formatCurrency(upgradeQuote.credit)}
+                    </Text>
+                  </View>
+                )}
+                <View style={[styles.breakdownRow, { borderTopWidth: 1, borderTopColor: colors.backgroundElement, paddingTop: 6 }]}>
+                  <Text style={[styles.breakdownLabel, { fontWeight: "700" }]}>Amount due</Text>
+                  <Text style={[styles.breakdownValue, { fontWeight: "700" }]}>
+                    {formatCurrency(upgradeQuote.amount_due)}
+                  </Text>
+                </View>
+                <Text style={[styles.invMeta, { marginTop: 4 }]}>
+                  New {upgradeQuote.period_days}-day period starts immediately.
+                </Text>
+              </View>
+            )}
+
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Pressable
+                  onPress={() => upgradeMutation.mutate("wallet")}
+                  disabled={upgradeMutation.isPending}
+                  style={[styles.button, { backgroundColor: colors.backgroundElement }]}
+                >
+                  <Text style={[styles.buttonText, { color: colors.text }]}>Pay from wallet</Text>
+                </Pressable>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Pressable
+                  onPress={() => upgradeMutation.mutate("gateway")}
+                  disabled={upgradeMutation.isPending}
+                  style={styles.button}
+                >
+                  <Text style={styles.buttonText}>
+                    {upgradeMutation.isPending ? "Processing…" : "Pay with card"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </>
+        )}
+
         <Pressable
           onPress={() => changePlanMutation.mutate(selectedPlan)}
-          disabled={changePlanMutation.isPending}
-          style={[styles.button, { marginTop: 10 }]}
+          disabled={changePlanMutation.isPending || !selectedPlan}
+          style={[styles.button, { marginTop: 10, backgroundColor: "transparent" }]}
         >
-          <Text style={styles.buttonText}>
-            {changePlanMutation.isPending ? "Scheduling…" : "Schedule Change"}
+          <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
+            {changePlanMutation.isPending ? "Scheduling…" : "Schedule downgrade for next period"}
           </Text>
         </Pressable>
       </View>
@@ -430,6 +592,42 @@ const BillingScreen = () => {
           }
         />
       </View>
+
+      {/* Transaction Fee Tiers */}
+      {!!feeTiers?.length && (
+        <View style={[styles.section, { backgroundColor: colors.card }]}>
+          <Text style={styles.sectionTitle}>Transaction Fee Tiers</Text>
+          <Text style={[styles.invMeta, { marginBottom: 8 }]}>
+            Fee per amount band, by plan
+          </Text>
+          {Array.from(
+            new Map(
+              feeTiers.map((t) => [`${t.minimum_amount}-${t.maximum_amount ?? "inf"}`, t]),
+            ).values(),
+          ).map((tier) => (
+            <View key={tier.id} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>
+                {formatCurrency(tier.minimum_amount)} –{" "}
+                {tier.maximum_amount
+                  ? formatCurrency(tier.maximum_amount)
+                  : "above"}
+              </Text>
+              <View style={styles.breakdownValues}>
+                {(publicPlans ?? []).map((p) => {
+                  const fee = feeTiers.find(
+                    (f) => f.plan_id === p.id && f.minimum_amount === tier.minimum_amount,
+                  );
+                  return (
+                    <Text key={p.id} style={styles.breakdownValue}>
+                      {p.name}: {fee ? formatCurrency(fee.fee_amount) : "—"}
+                    </Text>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Wallet Transactions */}
       <View style={styles.section}>
@@ -645,6 +843,18 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
+    color: "#6b7280",
+  },
+  intervalButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+  },
+  intervalText: {
+    fontSize: 13,
+    fontWeight: "600",
     color: "#6b7280",
   },
 });

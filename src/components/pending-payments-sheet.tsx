@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { Colors, ColorPalette } from "@/constants/theme";
 import { usePendingPayments } from "@/hooks/usePendingPayments";
 import { PendingPayment } from "@/types/payments";
@@ -103,7 +104,7 @@ export default function PendingPaymentsSheet({
                 </View>
               </View>
               <Text style={[styles.cardAmount, { color: colors.text }]}>
-                ₦{payment.amount.toLocaleString()}
+                {activeSymbol()}{payment.amount.toLocaleString()}
               </Text>
             </TouchableOpacity>
           ))

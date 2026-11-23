@@ -1,4 +1,5 @@
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { CurrencyProvider } from "@/lib/currency-context";
 import { SyncStatusBar } from "@/components/SyncStatusBar";
 import { ToastContainer } from "@/components/toast-container";
 import { SessionProvider, useSession } from "@/lib/ctx";
@@ -30,12 +31,14 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
               <SessionProvider>
+                <CurrencyProvider>
                 <ActiveStoreProvider>
                   <OnboardingProvider>
                     <SplashScreenController />
                     <RootNavigator />
                   </OnboardingProvider>
                 </ActiveStoreProvider>
+                </CurrencyProvider>
               </SessionProvider>
             </ToastProvider>
           </QueryClientProvider>

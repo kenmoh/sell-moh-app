@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { getSaleById, returnSale, voidSale } from "@/api/sales";
 import { Colors, type ColorPalette } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
@@ -393,7 +394,7 @@ const OrderDetails = () => {
                       { color: colors.textSecondary },
                     ]}
                   >
-                    ₦{item.unit_price.toLocaleString()}
+                    {activeSymbol()}{item.unit_price.toLocaleString()}
                   </Text>
                 </View>
 
@@ -418,7 +419,7 @@ const OrderDetails = () => {
                 </View>
 
                 <Text style={[styles.itemLineTotal, { color: colors.text }]}>
-                  ₦{(item.qty * item.unit_price).toLocaleString()}
+                  {activeSymbol()}{(item.qty * item.unit_price).toLocaleString()}
                 </Text>
               </View>
             </View>
@@ -439,20 +440,20 @@ const OrderDetails = () => {
         >
           <SummaryRow
             label="Subtotal"
-            value={`₦${sale.subtotal.toLocaleString()}`}
+            value={`${activeSymbol()}${sale.subtotal.toLocaleString()}`}
             colors={colors}
           />
           {sale.tax > 0 && (
             <SummaryRow
               label="Tax"
-              value={`₦${sale.tax.toLocaleString()}`}
+              value={`${activeSymbol()}${sale.tax.toLocaleString()}`}
               colors={colors}
             />
           )}
           {sale.discount > 0 && (
             <SummaryRow
               label="Discount"
-              value={`-₦${sale.discount.toLocaleString()}`}
+              value={`-${activeSymbol()}${sale.discount.toLocaleString()}`}
               colors={colors}
             />
           )}
@@ -475,7 +476,7 @@ const OrderDetails = () => {
               Total
             </Text>
             <Text style={[styles.totalValue, { color: "#10b981" }]}>
-              ₦{sale.total.toLocaleString()}
+              {activeSymbol()}{sale.total.toLocaleString()}
             </Text>
           </View>
 
@@ -496,13 +497,13 @@ const OrderDetails = () => {
 
               <SummaryRow
                 label="Amount Paid"
-                value={`₦${sale.amount_paid.toLocaleString()}`}
+                value={`${activeSymbol()}${sale.amount_paid.toLocaleString()}`}
                 colors={colors}
               />
               {change > 0 && (
                 <SummaryRow
                   label="Change"
-                  value={`₦${change.toLocaleString()}`}
+                  value={`${activeSymbol()}${change.toLocaleString()}`}
                   colors={colors}
                   highlight
                 />

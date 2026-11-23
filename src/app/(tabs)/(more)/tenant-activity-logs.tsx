@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { AuditLogEntry, getAuditLogs, getEmployees } from "@/api/auth";
 import { Employee } from "@/types/auth";
 import { Colors } from "@/constants/theme";
@@ -70,7 +71,7 @@ const FILTER_ACTIONS: Record<Exclude<Filter, "all">, string[]> = {
 
 const money = (v: unknown) =>
   v !== undefined && v !== null
-    ? `₦${Number(v).toLocaleString()}`
+    ? `${activeSymbol()}${Number(v).toLocaleString()}`
     : "—";
 
 interface ActionConfig {

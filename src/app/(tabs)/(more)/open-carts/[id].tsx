@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { getCart } from "@/api/cart";
 import AppView from "@/components/app-view";
 import { Colors } from "@/constants/theme";
@@ -71,11 +72,11 @@ const CartDetail = () => {
           {item.name}
         </Text>
         <Text style={[styles.itemPrice, { color: colors.textSecondary }]}>
-          ₦{item.unit_price.toLocaleString()} × {Number(item.qty)}
+          {activeSymbol()}{item.unit_price.toLocaleString()} × {Number(item.qty)}
         </Text>
       </View>
       <Text style={[styles.itemTotal, { color: colors.text }]}>
-        ₦{(item.unit_price * item.qty).toLocaleString()}
+        {activeSymbol()}{(item.unit_price * item.qty).toLocaleString()}
       </Text>
     </View>
   );
@@ -144,7 +145,7 @@ const CartDetail = () => {
               Total
             </Text>
             <Text style={[styles.totalValue, { color: colors.text }]}>
-              ₦{total.toLocaleString()}
+              {activeSymbol()}{total.toLocaleString()}
             </Text>
           </View>
         </>

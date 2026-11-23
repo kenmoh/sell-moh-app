@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { listCarts } from "@/api/cart";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Colors } from "@/constants/theme";
@@ -133,7 +134,7 @@ const CartPickerSheet = ({
                   {cart.item_count} {cart.item_count === 1 ? "item" : "items"}
                 </Text>
                 <Text style={[styles.cartTotal, { color: colors.text }]}>
-                  ₦{cart.total.toLocaleString()}
+                  {activeSymbol()}{cart.total.toLocaleString()}
                 </Text>
                 {cart.created_at && (
                   <Text

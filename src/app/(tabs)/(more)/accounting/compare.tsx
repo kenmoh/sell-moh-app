@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   fetchBalanceSheet,
   fetchCashFlow,
@@ -517,7 +518,7 @@ const CompareStores = () => {
   const fmt = (v: number) => {
     if (v === 0) return "—";
     const abs = Math.abs(v).toLocaleString();
-    return v < 0 ? `-₦${abs}` : `₦${abs}`;
+    return v < 0 ? `-${activeSymbol()}${abs}` : `${activeSymbol()}${abs}`;
   };
 
   const fmtCount = (v: number) =>
@@ -873,7 +874,7 @@ const CompareStores = () => {
         title="Compare Stores"
         message={`See how each of your stores performs side by side. Every column shows the same statement for one store — plus All Stores and Untagged (journals and expenses not assigned to any store).
 
-On the Balance Sheet tab, the Balance Check row is Assets minus Liabilities minus Equity. Every sale, invoice and payment is recorded twice in the books, so what the business owns must always equal what it owes plus what the owner has put in. The check should be ₦0 in every column; anything else means a record reached the books on only one side. Equity here is the owner's capital plus revenue minus expenses — profit is not transferred to retained earnings at year end, so it counts toward equity as it is earned.`}
+On the Balance Sheet tab, the Balance Check row is Assets minus Liabilities minus Equity. Every sale, invoice and payment is recorded twice in the books, so what the business owns must always equal what it owes plus what the owner has put in. The check should be ${activeSymbol()}0 in every column; anything else means a record reached the books on only one side. Equity here is the owner's capital plus revenue minus expenses — profit is not transferred to retained earnings at year end, so it counts toward equity as it is earned.`}
         visible={showInfo}
         onVisibleChange={setShowInfo}
         trigger={false}

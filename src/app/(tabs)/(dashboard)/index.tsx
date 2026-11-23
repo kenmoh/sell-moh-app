@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { Colors } from "@/constants/theme";
 import DateTimePicker from "@expo/ui/community/datetime-picker";
 import { Lucide } from "@react-native-vector-icons/lucide";
@@ -191,7 +192,7 @@ const Dashboard = () => {
     const newExpense: Expense = {
       id: Date.now().toString(),
       category: expense.category,
-      amount: `₦${Number(expense.amount).toLocaleString()}`,
+      amount: `${activeSymbol()}${Number(expense.amount).toLocaleString()}`,
       note: expense.note,
       time: "Just now",
     };
@@ -325,7 +326,7 @@ const Dashboard = () => {
             </View>
           </View>
 
-          <Text style={styles.revenueAmount}>₦47,250</Text>
+          <Text style={styles.revenueAmount}>{activeSymbol()}47,250</Text>
 
           <View style={styles.revenueDivider} />
 
@@ -343,7 +344,7 @@ const Dashboard = () => {
                 <Lucide name="trending-up" size={13} color="#ffffff" />
               </View>
               <Text style={styles.revenueStatLabel}>Avg:</Text>
-              <Text style={styles.revenueStatValue}>₦2,625</Text>
+              <Text style={styles.revenueStatValue}>{activeSymbol()}2,625</Text>
             </View>
           </View>
         </View>
@@ -417,7 +418,7 @@ const Dashboard = () => {
                 Total Expenses
               </Text>
               <Text style={styles.expenseSummaryAmount}>
-                ₦{totalExpenses.toLocaleString()}
+                {activeSymbol()}{totalExpenses.toLocaleString()}
               </Text>
             </View>
           </View>

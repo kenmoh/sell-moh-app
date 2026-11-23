@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchTopProducts } from "@/api/reports";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
@@ -119,7 +120,7 @@ const ReportProducts = () => {
                   </Text>
                 </View>
                 <Text style={[styles.productRevenue, { color: "#10b981" }]}>
-                  ₦{item.revenue.toLocaleString()}
+                  {activeSymbol()}{item.revenue.toLocaleString()}
                 </Text>
               </View>
             </View>

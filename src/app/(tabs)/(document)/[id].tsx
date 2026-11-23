@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   convertDocumentToSale,
   downloadDocumentCsv,
@@ -71,7 +72,7 @@ const typeConfig: Record<
   },
 };
 
-const formatCurrency = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const formatCurrency = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 
 type ActionDef = {
   label: string;

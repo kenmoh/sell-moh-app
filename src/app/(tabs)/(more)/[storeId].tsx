@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchStoreDetails, syncStore } from "@/api/store";
 import { Button } from "@/components/button";
 import StoreSheet from "@/components/store-sheet";
@@ -196,7 +197,7 @@ const StoreDetailScreen = () => {
                 Revenue
               </Text>
               <Text style={[styles.statValue, { color: "#10b981" }]}>
-                ₦{stats.revenue.toLocaleString()}
+                {activeSymbol()}{stats.revenue.toLocaleString()}
               </Text>
             </View>
             <View
@@ -234,7 +235,7 @@ const StoreDetailScreen = () => {
                 Avg Order
               </Text>
               <Text style={[styles.statValue, { color: "#a855f7" }]}>
-                ₦{stats.avg_order_value.toLocaleString()}
+                {activeSymbol()}{stats.avg_order_value.toLocaleString()}
               </Text>
             </View>
           </View>
@@ -381,7 +382,7 @@ const StoreDetailScreen = () => {
                     )}
                   </View>
                   <Text style={[styles.productPrice, { color: colors.text }]}>
-                    ₦{item.selling_price.toLocaleString()}
+                    {activeSymbol()}{item.selling_price.toLocaleString()}
                   </Text>
                 </View>
                 <View style={[styles.productFooter, { borderTopColor: isDark ? "#282b32" : "#eef0f4" }]}>
@@ -494,7 +495,7 @@ const StoreDetailScreen = () => {
                     </Text>
                   </View>
                   <Text style={[styles.topProductRevenue, { color: "#10b981" }]}>
-                    ₦{tp.total_revenue.toLocaleString()}
+                    {activeSymbol()}{tp.total_revenue.toLocaleString()}
                   </Text>
                 </View>
               ))}

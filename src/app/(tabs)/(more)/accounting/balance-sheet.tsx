@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchBalanceSheet } from "@/api/accounting";
 import BalanceSheetIntegrity from "@/components/balance-sheet-integrity";
 import InfoTooltip from "@/components/info-tooltip";
@@ -85,7 +86,7 @@ const BalanceSheet = () => {
           icon: "shield",
           emptyHint:
             data.equity.length === 0 && data.current_earnings !== 0
-              ? `No capital accounts yet — this total is current earnings (revenue − expenses) of ₦${Math.abs(data.current_earnings).toLocaleString()}`
+              ? `No capital accounts yet — this total is current earnings (revenue − expenses) of ${activeSymbol()}${Math.abs(data.current_earnings).toLocaleString()}`
               : undefined,
         },
       ]
@@ -118,7 +119,7 @@ const BalanceSheet = () => {
             </Text>
           </View>
           <Text style={[styles.sectionTotal, { color: section.color }]}>
-            ₦{section.total.toLocaleString()}
+            {activeSymbol()}{section.total.toLocaleString()}
           </Text>
         </View>
         {section.items.map((item: PnLLineItem, idx: number) => (
@@ -143,7 +144,7 @@ const BalanceSheet = () => {
                 </Text>
               </View>
               <Text style={[styles.lineItemAmount, { color: section.color }]}>
-                ₦{item.amount.toLocaleString()}
+                {activeSymbol()}{item.amount.toLocaleString()}
               </Text>
             </View>
           </Fragment>
@@ -173,7 +174,7 @@ const BalanceSheet = () => {
 
 Every sale, invoice and payment is recorded twice in the books, so the two sides can never disagree with each other. Equity is the owner's capital plus revenue minus expenses — profit is not transferred into retained earnings at year end here, so it counts toward equity as it is earned.
 
-The panel above the figures reports two controls. The balance check (Assets − Liabilities − Equity) should be ₦0; anything else means a record reached the books on only one side. And the receivable and payable figures are compared with the ledger accounts behind them (1100 and 2000), so a bill or invoice saved without its journal shows up instead of quietly drifting.`}
+The panel above the figures reports two controls. The balance check (Assets − Liabilities − Equity) should be ${activeSymbol()}0; anything else means a record reached the books on only one side. And the receivable and payable figures are compared with the ledger accounts behind them (1100 and 2000), so a bill or invoice saved without its journal shows up instead of quietly drifting.`}
         visible={showInfo}
         onVisibleChange={setShowInfo}
         trigger={false}
@@ -290,7 +291,7 @@ The panel above the figures reports two controls. The balance check (Assets − 
                 Assets
               </Text>
               <Text style={[styles.totalFooterItemValue, { color: "#10b981" }]}>
-                ₦{data.total_assets.toLocaleString()}
+                {activeSymbol()}{data.total_assets.toLocaleString()}
               </Text>
             </View>
             <Text
@@ -306,7 +307,7 @@ The panel above the figures reports two controls. The balance check (Assets − 
                 Liab + Equity
               </Text>
               <Text style={[styles.totalFooterItemValue, { color: "#ef4444" }]}>
-                ₦{(data.total_liabilities + data.total_equity).toLocaleString()}
+                {activeSymbol()}{(data.total_liabilities + data.total_equity).toLocaleString()}
               </Text>
             </View>
           </View>

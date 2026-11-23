@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchCashFlow } from "@/api/accounting";
 import InfoTooltip from "@/components/info-tooltip";
 import StoreSwitcher from "@/components/store-switcher";
@@ -106,7 +107,7 @@ const CashFlow = () => {
             </Text>
           </View>
           <Text style={[styles.sectionTotal, { color: section.color }]}>
-            ₦{section.total.toLocaleString()}
+            {activeSymbol()}{section.total.toLocaleString()}
           </Text>
         </View>
         {section.items.map((item: PnLLineItem, idx: number) => (
@@ -134,7 +135,7 @@ const CashFlow = () => {
                 </Text>
               </View>
               <Text style={[styles.lineItemAmount, { color: section.color }]}>
-                ₦{item.amount.toLocaleString()}
+                {activeSymbol()}{item.amount.toLocaleString()}
               </Text>
             </View>
           </Fragment>
@@ -317,7 +318,7 @@ const CashFlow = () => {
                 { color: isPositive ? "#10b981" : "#ef4444" },
               ]}
             >
-              {isPositive ? "+" : "-"}₦{Math.abs(netCashFlow).toLocaleString()}
+              {isPositive ? "+" : "-"}{activeSymbol()}{Math.abs(netCashFlow).toLocaleString()}
             </Text>
           </View>
         </>

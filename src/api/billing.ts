@@ -1,4 +1,12 @@
+import { formatMoney } from "@/lib/currency";
+import { getErrorMessage } from "./auth";
 import { apiClient } from "./client";
+
+/** Prefer the backend detail (e.g. "Product limit reached...") over a generic label. */
+const fail = (res: any, fallback: string): never => {
+  const detail = getErrorMessage(res);
+  throw new Error(detail && detail !== "An unknown error occurred" ? detail : fallback);
+};
 
 export interface Plan {
   id: string;
@@ -114,8 +122,8 @@ export interface WalletFundLinkResponse {
   tx_ref: string;
 }
 
-export const formatCurrency = (n: number) =>
-  `₦${n.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const formatCurrency = (n: number, code?: string | null) =>
+  formatMoney(n, code, { decimals: 2 });
 
 const URL = "/billing";
 const PRICING_URL = "/pricing";
@@ -133,7 +141,7 @@ export async function changePlan(data: PlanChangeRequest) {
     `${URL}/subscription/plan`,
     data,
   );
-  if (!res.ok) throw new Error("Failed to change plan");
+  if (!res.ok) fail(res, "Failed to change plan");
   return res.data?.data!;
 }
 
@@ -179,7 +187,7 @@ export async function createWalletFundingLink(data: WalletFundLinkRequest) {
     `${URL}/wallet/funding-link`,
     data,
   );
-  if (!res.ok) throw new Error("Failed to create funding link");
+  if (!res.ok) fail(res, "Failed to create funding link");
   return res.data?.data!;
 }
 
@@ -200,6 +208,98 @@ export async function createBillingSettleLink() {
       tx_ref: string;
     };
   }>(`${URL}/wallet/settle-link`);
-  if (!res.ok) throw new Error("Failed to create settlement link");
+  if (!res.ok) fail(res, "Failed to create settlement link");
+  return res.data?.data!;
+}
+
+// ── Plan limits & quotas ───────────────────────────────────────────────────
+
+export interface PlanLimit {
+  used: number;
+  limit: number | null;
+}
+
+export interface PlanLimits {
+  users: PlanLimit;
+  stores: PlanLimit;
+  documents: PlanLimit;
+  products: PlanLimit;
+}
+
+export async function fetchPlanLimits(): Promise<PlanLimits> {
+  const res = await apiClient.get<{ data: PlanLimits }>(`${URL}/limits`);
+  if (!res.ok) throw new Error("Failed to load plan limits");
+  return res.data?.data!;
+}
+
+export interface FeeTier {
+  id: string;
+  plan_id: string;
+  label: string;
+  minimum_amount: number;
+  maximum_amount: number | null;
+  fee_amount: number;
+  currency: string;
+}
+
+export async function fetchFeeTiers(): Promise<FeeTier[]> {
+  const res = await apiClient.get<{ data: FeeTier[] }>(`${PRICING_URL}/fee-tiers`);
+  if (!res.ok) throw new Error("Failed to load fee tiers");
+  return res.data?.data!;
+}
+
+export async function setAutoDebit(enabled: boolean): Promise<MerchantSubscription> {
+  const res = await apiClient.patch<{ data: MerchantSubscription }>(
+    `${URL}/subscription/auto-debit`,
+    { auto_debit_enabled: enabled },
+  );
+  if (!res.ok) throw new Error("Failed to update auto debit");
+  return res.data?.data!;
+}
+
+export interface UpgradeQuote {
+  gross: number;
+  base_price: number;
+  discount_pct: number;
+  discount_amount: number;
+  credit: number;
+  amount_due: number;
+  interval: string;
+  period_days: number;
+  plan_id: string;
+  plan_slug: string;
+  plan_name: string;
+  currency: string;
+}
+
+export interface UpgradeResult {
+  status: "completed" | "pending" | "scheduled";
+  amount: number;
+  link?: string;
+  intent_id?: string;
+}
+
+export async function fetchUpgradeQuote(
+  plan: string,
+  interval: string,
+): Promise<UpgradeQuote> {
+  const res = await apiClient.post<{ data: UpgradeQuote }>(
+    `${URL}/subscription/upgrade/quote`,
+    { plan, interval },
+  );
+  if (!res.ok) throw new Error("Failed to load upgrade quote");
+  return res.data?.data!;
+}
+
+export async function payUpgrade(
+  plan: string,
+  interval: string,
+  paymentMethod: "wallet" | "gateway",
+): Promise<UpgradeResult> {
+  const res = await apiClient.post<{ data: UpgradeResult }>(
+    `${URL}/subscription/upgrade/pay`,
+    { plan, interval, payment_method: paymentMethod },
+  );
+  if (!res.ok) fail(res, "Failed to upgrade plan");
   return res.data?.data!;
 }

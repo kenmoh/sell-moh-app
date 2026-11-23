@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchCashierPerformance } from "@/api/reports";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
@@ -107,7 +108,7 @@ const ReportCashiers = () => {
                 </Text>
               </View>
               <Text style={[styles.revenueText, { color: "#10b981" }]}>
-                ₦{item.total_revenue.toLocaleString()}
+                {activeSymbol()}{item.total_revenue.toLocaleString()}
               </Text>
             </View>
 
@@ -126,7 +127,7 @@ const ReportCashiers = () => {
               <View style={styles.footerStat}>
                 <Lucide name="trending-up" size={12} color={colors.textSecondary} />
                 <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-                  ₦{item.avg_transaction.toLocaleString()} avg
+                  {activeSymbol()}{item.avg_transaction.toLocaleString()} avg
                 </Text>
               </View>
               <View style={styles.footerStat}>

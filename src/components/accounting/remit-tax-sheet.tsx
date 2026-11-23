@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchTaxesOwed } from "@/api/accounting";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
@@ -227,7 +228,7 @@ const RemitTaxSheet = ({
                     { color: isSelected ? colors.buttonPrimary : "#10b981" },
                   ]}
                 >
-                  ₦{l.still_owed.toLocaleString()} owed
+                  {activeSymbol()}{l.still_owed.toLocaleString()} owed
                 </Text>
               </Pressable>
             );
@@ -253,7 +254,7 @@ const RemitTaxSheet = ({
               Collected
             </Text>
             <Text style={[styles.contextValue, { color: colors.text }]}>
-              ₦{line.collected.toLocaleString()}
+              {activeSymbol()}{line.collected.toLocaleString()}
             </Text>
           </View>
           <View style={styles.contextRow}>
@@ -263,7 +264,7 @@ const RemitTaxSheet = ({
               Already remitted
             </Text>
             <Text style={[styles.contextValue, { color: "#0ea5e9" }]}>
-              ₦{line.remitted.toLocaleString()}
+              {activeSymbol()}{line.remitted.toLocaleString()}
             </Text>
           </View>
           <View style={[styles.contextRow, styles.contextLast]}>
@@ -273,7 +274,7 @@ const RemitTaxSheet = ({
               Still owed
             </Text>
             <Text style={[styles.contextValue, { color: "#10b981" }]}>
-              ₦{line.still_owed.toLocaleString()}
+              {activeSymbol()}{line.still_owed.toLocaleString()}
             </Text>
           </View>
         </View>
@@ -292,7 +293,7 @@ const RemitTaxSheet = ({
       />
       {line && overCeiling && (
         <Text style={styles.overWarning}>
-          More than the ₦{line.still_owed.toLocaleString()} still owed on this
+          More than the {activeSymbol()}{line.still_owed.toLocaleString()} still owed on this
           account
         </Text>
       )}

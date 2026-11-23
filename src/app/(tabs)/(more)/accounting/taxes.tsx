@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   fetchAllTaxesCollected,
   fetchTaxesCollected,
@@ -146,7 +147,7 @@ const TaxesScreen = () => {
         storeId: activeStoreId,
       });
       const base = `taxes-collected-${from}-to-${to}`;
-      const money = (value: number) => `₦${value.toLocaleString("en-NG")}`;
+      const money = (value: number) => `${activeSymbol()}${value.toLocaleString("en-NG")}`;
       const summaryRows: (string | number)[][] = [
         ["Tax", "Rate (%)", "Sales", "Amount"],
         ...exported.taxes.map((tax) => [
@@ -243,7 +244,7 @@ const TaxesScreen = () => {
           </Text>
         </View>
         <Text style={[styles.summaryAmount, { color: "#10b981" }]}>
-          ₦{tax.amount.toLocaleString()}
+          {activeSymbol()}{tax.amount.toLocaleString()}
         </Text>
       </View>
     ),
@@ -275,7 +276,7 @@ const TaxesScreen = () => {
             </Text>
           </View>
           <Text style={[styles.lineAmount, { color: "#10b981" }]}>
-            ₦{line.amount.toLocaleString()}
+            {activeSymbol()}{line.amount.toLocaleString()}
           </Text>
         </View>
       </Fragment>
@@ -384,7 +385,7 @@ const TaxesScreen = () => {
             Total Taxes Collected
           </Text>
           <Text style={[styles.totalValue, { color: "#10b981" }]}>
-            ₦{(summary?.total_collected ?? 0).toLocaleString()}
+            {activeSymbol()}{(summary?.total_collected ?? 0).toLocaleString()}
           </Text>
         </View>
 

@@ -5,11 +5,13 @@ import {
 } from "@/api/store";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
+import { useLimitErrorToast } from "@/components/quota-indicator";
 import AppTextInput from "@/components/text-input";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiMutation } from "@/hooks/use-api-mutation";
+import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -66,6 +68,8 @@ const StoreSheet = ({ visible, onVisibleChange, store }: Props) => {
     }
   }, [store, visible]);
 
+  const limitError = useLimitErrorToast();
+  const toast = useToast();
   const { mutate: saveStore, isPending } = useApiMutation({
     mutationFn: () => {
       const payload = { name, address: address || undefined, is_warehouse: isWarehouse };
@@ -73,10 +77,19 @@ const StoreSheet = ({ visible, onVisibleChange, store }: Props) => {
         ? updateTenantStore(store.id, payload)
         : createStore(payload);
     },
+    toastOnError: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["stores"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       onVisibleChange(false);
       reset();
+    },
+    onError: (error: any) => {
+      if (error?.status === 402 || /limit reached/i.test(error?.message ?? "")) {
+        limitError(error.message, "Store limit reached");
+      } else {
+        toast.error("Couldn't save store", error?.message ?? "Please try again");
+      }
     },
   });
 

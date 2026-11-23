@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { confirmPayment, switchPaymentMethod } from "@/api/payments";
 import { Button } from "@/components/button";
 import { Colors, ColorPalette } from "@/constants/theme";
@@ -184,7 +185,7 @@ export default function PaymentDetailsSheet({
           Amount
         </Text>
         <Text style={[styles.amountValue, { color: colors.buttonPrimary }]}>
-          ₦{display.amount.toLocaleString()}
+          {activeSymbol()}{display.amount.toLocaleString()}
         </Text>
       </View>
 

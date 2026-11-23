@@ -9,6 +9,7 @@ import { Button } from "@/components/button";
 import { Colors } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/lib/ctx";
+import { currencyCode } from "@/lib/currency";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
@@ -44,6 +45,7 @@ const ProfileScreen = () => {
   const [bizName, setBizName] = useState("");
   const [bizPhone, setBizPhone] = useState("");
   const [bizAddress, setBizAddress] = useState("");
+  const [bizCurrency, setBizCurrency] = useState("");
 
   const [deleteSheetVisible, setDeleteSheetVisible] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -106,6 +108,7 @@ const ProfileScreen = () => {
         name: bizName.trim() || undefined,
         phone: bizPhone.trim() || undefined,
         address: bizAddress.trim() || undefined,
+        currency: currencyCode(bizCurrency),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-settings"] });
@@ -154,6 +157,7 @@ const ProfileScreen = () => {
     setBizName(bizData?.name || "");
     setBizPhone(bizData?.phone || "");
     setBizAddress(bizData?.address || "");
+    setBizCurrency(bizData?.currency || "NGN");
     setBizSheetVisible(true);
   };
 
@@ -553,6 +557,17 @@ const ProfileScreen = () => {
             placeholderTextColor={colors.textSecondary}
             value={bizAddress}
             onChangeText={setBizAddress}
+          />
+          <TextInput
+            style={[
+              styles.bizInput,
+              { color: colors.text, borderColor: colors.backgroundElement },
+            ]}
+            placeholder="Currency code (e.g. NGN, GHS, USD)"
+            placeholderTextColor={colors.textSecondary}
+            value={bizCurrency}
+            onChangeText={setBizCurrency}
+            autoCapitalize="characters"
           />
 
           <Button

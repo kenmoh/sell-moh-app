@@ -6,6 +6,7 @@ import {
 import { fetchTenantStores } from "@/api/store";
 import { fetchTaxTypes } from "@/api/taxes";
 import AddCategorySheet from "@/components/add-category-sheet";
+import { useLimitErrorToast } from "@/components/quota-indicator";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
 import CategoryActionsSheet from "@/components/category-actions-sheet";
@@ -148,15 +149,21 @@ const AddProduct = () => {
   }, [storeId, stores]);
 
   const toast = useToast();
+  const limitError = useLimitErrorToast();
 
   const { mutate: createProductMutation, isPending } = useMutation({
     mutationFn: (data: CreateProduct) => createProduct(storeId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       router.back();
     },
-    onError: (error) => {
-      toast.error("Couldn't create product", error.message);
+    onError: (error: any) => {
+      if (error?.status === 402 || /limit reached/i.test(error?.message ?? "")) {
+        limitError(error.message, "Product limit reached");
+      } else {
+        toast.error("Couldn't create product", error.message);
+      }
     },
   });
 

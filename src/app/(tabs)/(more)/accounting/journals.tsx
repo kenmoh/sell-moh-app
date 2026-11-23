@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchJournals, createJournal, fetchAccounts } from "@/api/accounting";
 import AddJournalSheet from "@/components/accounting/add-journal-sheet";
 import InfoTooltip from "@/components/info-tooltip";
@@ -129,10 +130,10 @@ const Journals = () => {
           </Text>
           <View style={styles.amounts}>
             <Text style={[styles.debitAmount, { color: "#10b981" }]}>
-              ₦{item.total_debit.toLocaleString()}
+              {activeSymbol()}{item.total_debit.toLocaleString()}
             </Text>
             <Text style={[styles.creditAmount, { color: "#ef4444" }]}>
-              ₦{item.total_credit.toLocaleString()}
+              {activeSymbol()}{item.total_credit.toLocaleString()}
             </Text>
           </View>
         </View>

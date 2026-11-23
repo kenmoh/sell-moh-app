@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { Colors } from "@/constants/theme";
 import { daysUntilExpiry } from "@/lib/expiry";
 import { Lucide } from "@react-native-vector-icons/lucide";
@@ -185,7 +186,7 @@ export const InventoryCard: React.FC<InventoryCardProps> = ({
         </View>
 
         <View style={styles.priceCol}>
-          <Text style={styles.priceValue}>₦{item.price.toLocaleString()}</Text>
+          <Text style={styles.priceValue}>{activeSymbol()}{item.price.toLocaleString()}</Text>
         </View>
       </View>
 

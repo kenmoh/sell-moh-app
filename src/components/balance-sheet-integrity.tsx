@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useState } from "react";
@@ -5,7 +6,7 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native"
 import type { BalanceSheetResponse } from "@/types/accounting";
 
 const naira = (value: number) =>
-  `${value < 0 ? "-" : ""}₦${Math.abs(value).toLocaleString()}`;
+  `${value < 0 ? "-" : ""}${activeSymbol()}${Math.abs(value).toLocaleString()}`;
 
 type Props = {
   data: BalanceSheetResponse;

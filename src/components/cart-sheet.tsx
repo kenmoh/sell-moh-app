@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { clearCartItems, createCart, getCart, voidCartItem } from "@/api/cart";
 import { validateCoupon } from "@/api/discount";
 import {
@@ -122,7 +123,7 @@ export const CartSuccessView = ({
         <View style={styles.summaryRow}>
           <Text style={{ color: colors.textSecondary }}>Total Amount</Text>
           <Text style={[styles.summaryValue, { color: colors.text }]}>
-            ₦{receipt.total.toLocaleString()}
+            {activeSymbol()}{receipt.total.toLocaleString()}
           </Text>
         </View>
 
@@ -134,7 +135,7 @@ export const CartSuccessView = ({
                   Cash Portion
                 </Text>
                 <Text style={{ color: colors.text, fontWeight: "600" }}>
-                  ₦{receipt.cash.toLocaleString()}
+                  {activeSymbol()}{receipt.cash.toLocaleString()}
                 </Text>
               </View>
             )}
@@ -144,7 +145,7 @@ export const CartSuccessView = ({
                   Transfer Portion
                 </Text>
                 <Text style={{ color: colors.text, fontWeight: "600" }}>
-                  ₦{receipt.transfer.toLocaleString()}
+                  {activeSymbol()}{receipt.transfer.toLocaleString()}
                 </Text>
               </View>
             )}
@@ -154,7 +155,7 @@ export const CartSuccessView = ({
                   Card Portion
                 </Text>
                 <Text style={{ color: colors.text, fontWeight: "600" }}>
-                  ₦{receipt.card.toLocaleString()}
+                  {activeSymbol()}{receipt.card.toLocaleString()}
                 </Text>
               </View>
             )}
@@ -332,7 +333,7 @@ export const CartItemRow = ({
             </Text>
           )}
           <Text style={[styles.itemUnitPrice, { color: colors.textSecondary }]}>
-            ₦{item.product.price.toLocaleString()} each
+            {activeSymbol()}{item.product.price.toLocaleString()} each
           </Text>
         </View>
         <TouchableOpacity
@@ -402,9 +403,9 @@ export const CartItemRow = ({
         </View>
 
         <Text style={[styles.itemTotalPrice, { color: colors.text }]}>
-          ₦{effectivePrice.toLocaleString()}{" "}
+          {activeSymbol()}{effectivePrice.toLocaleString()}{" "}
           {item.quantity > 1 && `× ${item.quantity}`}{" "}
-          = ₦{(effectivePrice * item.quantity).toLocaleString()}
+          = {activeSymbol()}{(effectivePrice * item.quantity).toLocaleString()}
         </Text>
       </View>
     </View>
@@ -493,7 +494,7 @@ export const CouponInput = ({
             <Text
               style={[styles.couponDiscount, { color: colors.textSecondary }]}
             >
-              -₦{discountAmount.toLocaleString()} off
+              -{activeSymbol()}{discountAmount.toLocaleString()} off
             </Text>
           </View>
         </View>
@@ -707,16 +708,16 @@ export const SplitPaymentBox = ({
 
       <View style={styles.splitBreakdownRow}>
         <Text style={[styles.breakdownText, { color: colors.textSecondary }]}>
-          Paid: ₦{numCash.toLocaleString()} (Cash) + ₦
-          {numTransfer.toLocaleString()} (Transfer) = ₦{totalPaid.toLocaleString()}
+          Paid: {activeSymbol()}{numCash.toLocaleString()} (Cash) + ₦
+          {numTransfer.toLocaleString()} (Transfer) = {activeSymbol()}{totalPaid.toLocaleString()}
         </Text>
       </View>
 
       {!isPaidValid && (
         <Text style={[styles.warningText, { color: colors.error }]}>
           {remainingNeeded > 0
-            ? `₦${remainingNeeded.toLocaleString()} remaining to match total ₦${totalPrice.toLocaleString()}`
-            : `Entered amount exceeds total ₦${totalPrice.toLocaleString()}`}
+            ? `${activeSymbol()}${remainingNeeded.toLocaleString()} remaining to match total ${activeSymbol()}${totalPrice.toLocaleString()}`
+            : `Entered amount exceeds total ${activeSymbol()}${totalPrice.toLocaleString()}`}
         </Text>
       )}
     </Animated.View>
@@ -759,7 +760,7 @@ export const CartSummaryCard = ({
           Subtotal ({totalItemsCount} items)
         </Text>
         <Text style={{ color: colors.text, fontWeight: "600" }}>
-          ₦{totalPrice.toLocaleString()}
+          {activeSymbol()}{totalPrice.toLocaleString()}
         </Text>
       </View>
       {discountAmount > 0 && (
@@ -768,7 +769,7 @@ export const CartSummaryCard = ({
             Discount{couponCode ? ` (${couponCode})` : ""}
           </Text>
           <Text style={{ color: "#10b981", fontWeight: "600" }}>
-            -₦{discountAmount.toLocaleString()}
+            -{activeSymbol()}{discountAmount.toLocaleString()}
           </Text>
         </View>
       )}
@@ -778,7 +779,7 @@ export const CartSummaryCard = ({
             {t.name} ({t.rate}%)
           </Text>
           <Text style={{ color: colors.text, fontWeight: "600" }}>
-            ₦{t.amount.toLocaleString()}
+            {activeSymbol()}{t.amount.toLocaleString()}
           </Text>
         </View>
       ))}
@@ -787,7 +788,7 @@ export const CartSummaryCard = ({
           Total Due
         </Text>
         <Text style={[styles.totalAmount, { color: colors.text }]}>
-          ₦{finalTotal.toLocaleString()}
+          {activeSymbol()}{finalTotal.toLocaleString()}
         </Text>
       </View>
     </View>
@@ -862,8 +863,8 @@ export const CartCheckoutButton = ({
               />
               <Text style={styles.splitButtonText}>
                 {splitPaidCash
-                  ? `✓ ₦${numCash.toLocaleString()}`
-                  : `₦${numCash.toLocaleString()}`}
+                  ? `✓ ${activeSymbol()}${numCash.toLocaleString()}`
+                  : `${activeSymbol()}${numCash.toLocaleString()}`}
               </Text>
             </TouchableOpacity>
           </Animated.View>
@@ -904,8 +905,8 @@ export const CartCheckoutButton = ({
               />
               <Text style={styles.splitButtonText}>
                 {splitPaidTransfer
-                  ? `✓ ₦${numTransfer.toLocaleString()}`
-                  : `₦${numTransfer.toLocaleString()}`}
+                  ? `✓ ${activeSymbol()}${numTransfer.toLocaleString()}`
+                  : `${activeSymbol()}${numTransfer.toLocaleString()}`}
               </Text>
             </TouchableOpacity>
           </Animated.View>
@@ -929,7 +930,7 @@ export const CartCheckoutButton = ({
         )}
         onPress={() => onCheckout()}
         style={{ marginTop: 4 }}
-        title={`Pay ₦${totalPrice.toLocaleString()} • ${paymentMethod.toUpperCase()}`}
+        title={`Pay ${activeSymbol()}${totalPrice.toLocaleString()} • ${paymentMethod.toUpperCase()}`}
       />
     </Animated.View>
   );
@@ -1305,7 +1306,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
     if (!isPaidValid) {
       Alert.alert(
         "Invalid Payment",
-        `Payment total must equal ₦${finalTotal.toLocaleString()}`,
+        `Payment total must equal ${activeSymbol()}${finalTotal.toLocaleString()}`,
       );
       return;
     }

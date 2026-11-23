@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchProfitAndLoss } from "@/api/accounting";
 import InfoTooltip from "@/components/info-tooltip";
 import StoreSwitcher from "@/components/store-switcher";
@@ -105,7 +106,7 @@ const ProfitAndLoss = () => {
             </Text>
           </View>
           <Text style={[styles.sectionTotal, { color: section.color }]}>
-            ₦{section.total.toLocaleString()}
+            {activeSymbol()}{section.total.toLocaleString()}
           </Text>
         </View>
         {section.items.map((item: PnLLineItem, idx: number) => (
@@ -130,7 +131,7 @@ const ProfitAndLoss = () => {
                 </Text>
               </View>
               <Text style={[styles.lineItemAmount, { color: section.color }]}>
-                ₦{item.amount.toLocaleString()}
+                {activeSymbol()}{item.amount.toLocaleString()}
               </Text>
             </View>
           </Fragment>
@@ -322,7 +323,7 @@ const ProfitAndLoss = () => {
                 { color: isProfit ? "#10b981" : "#ef4444" },
               ]}
             >
-              {isProfit ? "+" : "-"}₦{Math.abs(netProfit).toLocaleString()}
+              {isProfit ? "+" : "-"}{activeSymbol()}{Math.abs(netProfit).toLocaleString()}
             </Text>
           </View>
         </>

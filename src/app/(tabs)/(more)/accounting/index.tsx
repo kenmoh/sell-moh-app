@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   createExpense,
   fetchExpensesPaged,
@@ -162,10 +163,10 @@ const ReceivableRow = memo(function ReceivableRow({
         ]}
       >
         <Text style={[styles.listCardAmount, { color: colors.text }]}>
-          ₦{item.amount.toLocaleString()}
+          {activeSymbol()}{item.amount.toLocaleString()}
         </Text>
         <Text style={[styles.listCardBalance, { color: colors.textSecondary }]}>
-          Balance: ₦{item.balance.toLocaleString()}
+          Balance: {activeSymbol()}{item.balance.toLocaleString()}
         </Text>
         {item.amount_paid > 0 && (
           <Pressable
@@ -179,7 +180,7 @@ const ReceivableRow = memo(function ReceivableRow({
             <Text
               style={[styles.paymentsLinkText, { color: colors.textSecondary }]}
             >
-              {`Paid ₦${item.amount_paid.toLocaleString()}`}
+              {`Paid ${activeSymbol()}${item.amount_paid.toLocaleString()}`}
             </Text>
           </Pressable>
         )}
@@ -282,10 +283,10 @@ const PayableRow = memo(function PayableRow({
         ]}
       >
         <Text style={[styles.listCardAmount, { color: colors.text }]}>
-          ₦{item.amount.toLocaleString()}
+          {activeSymbol()}{item.amount.toLocaleString()}
         </Text>
         <Text style={[styles.listCardBalance, { color: colors.textSecondary }]}>
-          Balance: ₦{item.balance.toLocaleString()}
+          Balance: {activeSymbol()}{item.balance.toLocaleString()}
         </Text>
         {item.amount_paid > 0 && (
           <Pressable
@@ -299,7 +300,7 @@ const PayableRow = memo(function PayableRow({
             <Text
               style={[styles.paymentsLinkText, { color: colors.textSecondary }]}
             >
-              {`Paid ₦${item.amount_paid.toLocaleString()}`}
+              {`Paid ${activeSymbol()}${item.amount_paid.toLocaleString()}`}
             </Text>
           </Pressable>
         )}
@@ -346,7 +347,7 @@ const ExpenseRow = memo(function ExpenseRow({
           </Text>
         </View>
         <Text style={[styles.listCardAmount, { color: "#ef4444" }]}>
-          ₦{item.amount.toLocaleString()}
+          {activeSymbol()}{item.amount.toLocaleString()}
         </Text>
       </View>
       <View
@@ -588,7 +589,7 @@ const AccountingLists = memo(function AccountingLists({
               </Text>
             </View>
             <Text style={[styles.dashValue, { color: colors.text }]}>
-              ₦{dashboard?.cash_balance?.toLocaleString() ?? "0"}
+              {activeSymbol()}{dashboard?.cash_balance?.toLocaleString() ?? "0"}
             </Text>
           </View>
           <View
@@ -614,7 +615,7 @@ const AccountingLists = memo(function AccountingLists({
               </Text>
             </View>
             <Text style={[styles.dashValue, { color: "#3b82f6" }]}>
-              ₦{dashboard?.outstanding_receivable?.toLocaleString() ?? "0"}
+              {activeSymbol()}{dashboard?.outstanding_receivable?.toLocaleString() ?? "0"}
             </Text>
           </View>
           <View
@@ -640,7 +641,7 @@ const AccountingLists = memo(function AccountingLists({
               </Text>
             </View>
             <Text style={[styles.dashValue, { color: "#a855f7" }]}>
-              ₦{dashboard?.outstanding_payable?.toLocaleString() ?? "0"}
+              {activeSymbol()}{dashboard?.outstanding_payable?.toLocaleString() ?? "0"}
             </Text>
           </View>
         </ScrollView>
@@ -694,7 +695,7 @@ const AccountingLists = memo(function AccountingLists({
                 </Text>
               </View>
               <Text style={[styles.summaryTotal, { color: "#ef4444" }]}>
-                ₦{totalExpenseSummary.toLocaleString()}
+                {activeSymbol()}{totalExpenseSummary.toLocaleString()}
               </Text>
             </View>
             <View style={styles.summaryItems}>
@@ -711,7 +712,7 @@ const AccountingLists = memo(function AccountingLists({
                   <Text
                     style={[styles.summaryItemAmount, { color: colors.text }]}
                   >
-                    ₦{amount.toLocaleString()}
+                    {activeSymbol()}{amount.toLocaleString()}
                   </Text>
                 </View>
               ))}

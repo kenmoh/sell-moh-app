@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { ColorPalette, Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import {
@@ -170,7 +171,7 @@ const OrderCard = (props: OrderCardProps) => {
 
         <View style={styles.priceColumn}>
           <Text style={[styles.priceText, { color: colors.text }]}>
-            ₦{price.toLocaleString()}
+            {activeSymbol()}{price.toLocaleString()}
           </Text>
         </View>
       </View>

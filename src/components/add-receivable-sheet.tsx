@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { createReceivable, fetchReceivables } from "@/api/accounting";
 import { createCustomer, fetchCustomers } from "@/api/customer";
 import { getDocuments } from "@/api/document";
@@ -465,7 +466,7 @@ const AddReceivableSheet = ({ visible, onVisibleChange }: Props) => {
                       { color: colors.textSecondary },
                     ]}
                   >
-                    {`₦${Number(invoice.total ?? 0).toLocaleString()}`}
+                    {`${activeSymbol()}${Number(invoice.total ?? 0).toLocaleString()}`}
                     {invoice.status !== "paid" ? ` · ${invoice.status}` : ""}
                   </Text>
                 </Pressable>

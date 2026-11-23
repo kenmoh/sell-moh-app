@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import {
   fetchCashierPerformance,
   fetchCustomerInsights,
@@ -262,7 +263,7 @@ const ReportsScreen = () => {
               Revenue
             </Text>
             <Text style={[styles.statValue, { color: "#10b981" }]}>
-              ₦{dashboard?.revenue?.current?.toLocaleString() ?? "0"}
+              {activeSymbol()}{dashboard?.revenue?.current?.toLocaleString() ?? "0"}
             </Text>
           </View>
 
@@ -312,7 +313,7 @@ const ReportsScreen = () => {
               Avg Order
             </Text>
             <Text style={[styles.statValue, { color: "#a855f7" }]}>
-              ₦{dashboard?.avg_order_value?.current?.toLocaleString() ?? "0"}
+              {activeSymbol()}{dashboard?.avg_order_value?.current?.toLocaleString() ?? "0"}
             </Text>
           </View>
 
@@ -337,7 +338,7 @@ const ReportsScreen = () => {
               Discount
             </Text>
             <Text style={[styles.statValue, { color: "#f59e0b" }]}>
-              ₦{salesSummary?.totals?.discount_total?.toLocaleString() ?? "0"}
+              {activeSymbol()}{salesSummary?.totals?.discount_total?.toLocaleString() ?? "0"}
             </Text>
           </View>
         </ScrollView>
@@ -391,7 +392,7 @@ const ReportsScreen = () => {
                         {item.label}
                       </Text>
                       <Text style={[styles.payAmount, { color: item.color }]}>
-                        ₦{item.amount.toLocaleString()}
+                        {activeSymbol()}{item.amount.toLocaleString()}
                       </Text>
                     </View>
                     <View style={[styles.payBar, { backgroundColor: item.bg }]}>
@@ -476,7 +477,7 @@ const ReportsScreen = () => {
                       </Text>
                     </View>
                     <Text style={[styles.productRevenue, { color: "#10b981" }]}>
-                      ₦{product.revenue.toLocaleString()}
+                      {activeSymbol()}{product.revenue.toLocaleString()}
                     </Text>
                   </View>
                 </View>
@@ -505,7 +506,7 @@ const ReportsScreen = () => {
                   Revenue
                 </Text>
                 <Text style={[styles.plValue, { color: "#10b981" }]}>
-                  ₦{plResult.revenue.toLocaleString()}
+                  {activeSymbol()}{plResult.revenue.toLocaleString()}
                 </Text>
               </View>
               <View style={styles.plRow}>
@@ -513,7 +514,7 @@ const ReportsScreen = () => {
                   Cost of Goods
                 </Text>
                 <Text style={[styles.plValue, { color: "#ef4444" }]}>
-                  ₦{plResult.cost_of_goods.toLocaleString()}
+                  {activeSymbol()}{plResult.cost_of_goods.toLocaleString()}
                 </Text>
               </View>
               <View style={[styles.plRow, styles.plDivider]}>
@@ -521,7 +522,7 @@ const ReportsScreen = () => {
                   Gross Profit
                 </Text>
                 <Text style={[styles.plValueBold, { color: colors.text }]}>
-                  ₦{plResult.gross_profit.toLocaleString()}
+                  {activeSymbol()}{plResult.gross_profit.toLocaleString()}
                 </Text>
               </View>
               <View style={styles.plRow}>
@@ -529,7 +530,7 @@ const ReportsScreen = () => {
                   Expenses
                 </Text>
                 <Text style={[styles.plValue, { color: "#ef4444" }]}>
-                  ₦{plResult.expenses.toLocaleString()}
+                  {activeSymbol()}{plResult.expenses.toLocaleString()}
                 </Text>
               </View>
               <View style={[styles.plRow, styles.plDivider]}>
@@ -542,7 +543,7 @@ const ReportsScreen = () => {
                     { color: plResult.net_profit >= 0 ? "#10b981" : "#ef4444" },
                   ]}
                 >
-                  ₦{plResult.net_profit.toLocaleString()}
+                  {activeSymbol()}{plResult.net_profit.toLocaleString()}
                 </Text>
               </View>
             </View>
@@ -631,7 +632,7 @@ const ReportsScreen = () => {
                 },
                 {
                   label: "Total Value",
-                  value: `₦${docSummary.summary.total_amount.toLocaleString()}`,
+                  value: `${activeSymbol()}${docSummary.summary.total_amount.toLocaleString()}`,
                   icon: "wallet",
                   color: "#a855f7",
                   bg: "rgba(168,85,247,0.12)",

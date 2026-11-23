@@ -1,4 +1,6 @@
+import { fetchPlanLimits } from "@/api/billing";
 import { fetchTenantStores } from "@/api/store";
+import { QuotaIndicator } from "@/components/quota-indicator";
 import { Button } from "@/components/button";
 import SearchInput from "@/components/search-input";
 import StoreSheet from "@/components/store-sheet";
@@ -52,6 +54,10 @@ const StoresScreen = () => {
   });
 
   useApiErrorToast({ isError, error, title: "Couldn't load stores" });
+  const { data: limits } = useQuery({
+    queryKey: ["billing-limits"],
+    queryFn: fetchPlanLimits,
+  });
 
   const filteredStores = useMemo(() => {
     return stores.filter(
@@ -231,6 +237,11 @@ const StoresScreen = () => {
                 >
                   {stores.length} store{stores.length !== 1 ? "s" : ""} total
                 </Text>
+                <QuotaIndicator
+                  used={limits?.stores.used ?? 0}
+                  limit={limits?.stores.limit}
+                  label="stores"
+                />
               </View>
             </View>
             <View style={styles.searchSection}>

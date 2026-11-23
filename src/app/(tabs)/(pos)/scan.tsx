@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { addToCart } from "@/api/cart";
 import { getProductById } from "@/api/inventory";
 import AppBottomSheet from "@/components/bottom-sheet";
@@ -36,7 +37,7 @@ const QR_PATTERN = /\/v1\/products\/([0-9a-f-]{36})\/([0-9a-f-]{36})/i;
 
 const SCAN_COOLDOWN_MS = 1500;
 
-const money = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const money = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 
 function toScannedProduct(response: ProductResponse): Product {
   return {

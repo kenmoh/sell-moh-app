@@ -1,4 +1,5 @@
 import { createEmployee, fetchTenantRoles } from "@/api/auth";
+import { useLimitErrorToast } from "@/components/quota-indicator";
 import { fetchTenantStores } from "@/api/store";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
@@ -65,16 +66,22 @@ const AddEmployeeSheet = ({ visible, onVisibleChange }: Props) => {
   });
 
   const toast = useToast();
+  const limitError = useLimitErrorToast();
 
   const { mutate: createEmployeeMutation, isPending } = useMutation({
     mutationFn: (data: CreateEmployee) => createEmployee(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       onVisibleChange(false);
       reset();
     },
-    onError: (error) => {
-      toast.error("Couldn't create employee", error.message);
+    onError: (error: any) => {
+      if (error?.status === 402 || /limit reached/i.test(error?.message ?? "")) {
+        limitError(error.message, "User limit reached");
+      } else {
+        toast.error("Couldn't create employee", error.message);
+      }
     },
   });
 

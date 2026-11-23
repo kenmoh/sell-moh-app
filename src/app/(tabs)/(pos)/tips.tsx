@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { useSession } from "@/lib/ctx";
 import { listTips, fetchTipsSummary } from "@/api/tips";
 import type { Tip } from "@/types/tips";
@@ -60,7 +61,7 @@ export default function MyTipsScreen() {
           Unsettled tips
         </Text>
         <Text style={[styles.amount, { color: colors.text }]}>
-          ₦{unsettledAmount.toLocaleString(undefined, {
+          {activeSymbol()}{unsettledAmount.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}
@@ -94,7 +95,7 @@ export default function MyTipsScreen() {
                 </Text>
               </View>
               <Text style={[styles.rowAmount, { color: colors.text }]}>
-                ₦{item.amount.toLocaleString(undefined, {
+                {activeSymbol()}{item.amount.toLocaleString(undefined, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}

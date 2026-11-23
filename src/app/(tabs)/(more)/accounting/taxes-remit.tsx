@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { fetchRemittanceHistory } from "@/api/accounting";
 import StoreSwitcher from "@/components/store-switcher";
 import { Colors } from "@/constants/theme";
@@ -91,7 +92,7 @@ const RemittanceHistoryScreen = () => {
           <Text style={[styles.journalNumber, { color: colors.text }]}>
             {item.journal_number}
           </Text>
-          <Text style={styles.amount}>₦{item.amount.toLocaleString()}</Text>
+          <Text style={styles.amount}>{activeSymbol()}{item.amount.toLocaleString()}</Text>
         </View>
         <Text style={[styles.description, { color: colors.text }]} numberOfLines={1}>
           {item.description}

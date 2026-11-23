@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { useSession } from "@/lib/ctx";
 import { listTips, settleTips } from "@/api/tips";
 import type { Tip } from "@/types/tips";
@@ -122,7 +123,7 @@ export default function TipsSettlementsScreen() {
                 </View>
                 <View style={{ alignItems: "flex-end", gap: 6 }}>
                   <Text style={[styles.rowAmount, { color: colors.text }]}>
-                    ₦{item.amount.toLocaleString(undefined, {
+                    {activeSymbol()}{item.amount.toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}

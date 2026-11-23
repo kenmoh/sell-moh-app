@@ -1,4 +1,6 @@
 import { fetchTenantRoles, getEmployees } from "@/api/auth";
+import { fetchPlanLimits } from "@/api/billing";
+import { QuotaIndicator } from "@/components/quota-indicator";
 import AddEmployeeSheet from "@/components/add-employee-sheet";
 import AddRoleSheet from "@/components/add-role-sheet";
 import { Button } from "@/components/button";
@@ -72,6 +74,10 @@ const StaffRoles = () => {
   } = useQuery({
     queryKey: ["roles"],
     queryFn: fetchTenantRoles,
+  });
+  const { data: limits } = useQuery({
+    queryKey: ["billing-limits"],
+    queryFn: fetchPlanLimits,
   });
   const {
     data: employees,
@@ -250,11 +256,18 @@ const StaffRoles = () => {
                   onChangeText={setSearch}
                   placeholder="Search staff..."
                 />
-                <Text
-                  style={[styles.sectionLabel, { color: colors.textSecondary }]}
-                >
-                  STAFF MEMBERS
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Text
+                    style={[styles.sectionLabel, { color: colors.textSecondary }]}
+                  >
+                    STAFF MEMBERS
+                  </Text>
+                  <QuotaIndicator
+                    used={limits?.users.used ?? 0}
+                    limit={limits?.users.limit}
+                    label="users"
+                  />
+                </View>
               </View>
             );
           }

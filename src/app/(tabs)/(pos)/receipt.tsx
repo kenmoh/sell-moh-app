@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { Button } from "@/components/button";
 import { Colors } from "@/constants/theme";
 import { buildReceiptHtml } from "@/lib/receipt-html";
@@ -258,7 +259,7 @@ export default function ReceiptScreen() {
                   {item.product_name}
                 </Text>
                 <Text style={[styles.itemTotal, { color: colors.text }]}>
-                  ₦{item.line_total.toLocaleString()}
+                  {activeSymbol()}{item.line_total.toLocaleString()}
                 </Text>
               </View>
             ))}
@@ -278,7 +279,7 @@ export default function ReceiptScreen() {
               Subtotal
             </Text>
             <Text style={[styles.receiptValue, { color: colors.text }]}>
-              ₦{receiptData.subtotal.toLocaleString()}
+              {activeSymbol()}{receiptData.subtotal.toLocaleString()}
             </Text>
           </View>
           {receiptData.discount > 0 && (
@@ -287,7 +288,7 @@ export default function ReceiptScreen() {
                 Discount
               </Text>
               <Text style={[styles.receiptValue, { color: GREEN }]}>
-                -₦{receiptData.discount.toLocaleString()}
+                -{activeSymbol()}{receiptData.discount.toLocaleString()}
               </Text>
             </View>
           )}
@@ -303,7 +304,7 @@ export default function ReceiptScreen() {
                     {t.name} ({t.rate}%${t.tax_inclusive ? " incl." : ""})
                   </Text>
                   <Text style={[styles.receiptValue, { color: colors.text }]}>
-                    ₦{t.amount.toLocaleString()}
+                    {activeSymbol()}{t.amount.toLocaleString()}
                   </Text>
                 </View>
               ))
@@ -318,7 +319,7 @@ export default function ReceiptScreen() {
                     Tax
                   </Text>
                   <Text style={[styles.receiptValue, { color: colors.text }]}>
-                    ₦{receiptData.tax.toLocaleString()}
+                    {activeSymbol()}{receiptData.tax.toLocaleString()}
                   </Text>
                 </View>
               )}
@@ -334,7 +335,7 @@ export default function ReceiptScreen() {
               TOTAL
             </Text>
             <Text style={[styles.totalValue, { color: colors.text }]}>
-              ₦{receiptData.total.toLocaleString()}
+              {activeSymbol()}{receiptData.total.toLocaleString()}
             </Text>
           </View>
 
@@ -343,8 +344,8 @@ export default function ReceiptScreen() {
               ? "Voided — items returned to stock"
               : receiptData.amount_paid >= receiptData.total &&
                   receiptData.amount_paid > 0
-                ? `Paid ₦${receiptData.amount_paid.toLocaleString()} via ${receiptData.payment_method.toUpperCase()}`
-                : `Paid ₦${receiptData.amount_paid.toLocaleString()} of ₦${receiptData.total.toLocaleString()}`}
+                ? `Paid ${activeSymbol()}${receiptData.amount_paid.toLocaleString()} via ${receiptData.payment_method.toUpperCase()}`
+                : `Paid ${activeSymbol()}${receiptData.amount_paid.toLocaleString()} of ${activeSymbol()}${receiptData.total.toLocaleString()}`}
           </Text>
         </View>
       </ScrollView>

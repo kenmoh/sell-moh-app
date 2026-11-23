@@ -1,3 +1,4 @@
+import { activeSymbol } from "@/lib/currency";
 import { recordApPayment, recordArPayment } from "@/api/accounting";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
@@ -115,7 +116,7 @@ const RecordPaymentSheet = ({
       return;
     }
     if (parsedAmount > balance) {
-      setAmountError(`Amount cannot exceed ₦${balance.toLocaleString()}`);
+      setAmountError(`Amount cannot exceed ${activeSymbol()}${balance.toLocaleString()}`);
       return;
     }
     if (!paymentDate) {
@@ -142,7 +143,7 @@ const RecordPaymentSheet = ({
           Record {label} Payment
         </Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          {itemName} — Balance: ₦{balance.toLocaleString()}
+          {itemName} — Balance: {activeSymbol()}{balance.toLocaleString()}
         </Text>
       </View>
 
@@ -188,11 +189,11 @@ const RecordPaymentSheet = ({
               ]}
             >
               <Text style={[styles.remainingLabel, { color: colors.textSecondary }]}>
-                Part payment — {`₦${parsedAmount.toLocaleString()}`} of{" "}
-                {`₦${balance.toLocaleString()}`}
+                Part payment — {`${activeSymbol()}${parsedAmount.toLocaleString()}`} of{" "}
+                {`${activeSymbol()}${balance.toLocaleString()}`}
               </Text>
               <Text style={[styles.remainingValue, { color: colors.text }]}>
-                {`₦${Math.max(remaining, 0).toLocaleString()} left`}
+                {`${activeSymbol()}${Math.max(remaining, 0).toLocaleString()} left`}
               </Text>
             </View>
           )}
@@ -207,7 +208,7 @@ const RecordPaymentSheet = ({
             >
               <Lucide name="check-check" size={14} color="#3b82f6" />
               <Text style={[styles.fullPaymentText, { color: "#3b82f6" }]}>
-                {`Pay full balance (₦${balance.toLocaleString()})`}
+                {`Pay full balance (${activeSymbol()}${balance.toLocaleString()})`}
               </Text>
             </Pressable>
           )}
@@ -277,7 +278,7 @@ const RecordPaymentSheet = ({
           isSettled
             ? "Nothing to Record"
             : isFullPayment
-              ? `Record Full ₦${Math.max(parsedAmount || 0, 0).toLocaleString()}`
+              ? `Record Full ${activeSymbol()}${Math.max(parsedAmount || 0, 0).toLocaleString()}`
               : "Record Part Payment"
         }
       />
