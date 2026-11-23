@@ -184,7 +184,7 @@ const POSScreen = () => {
             <View style={styles.headerRow}>
               <View>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>
-                  POS Terminal
+                  Storefront
                 </Text>
                 <StoreSwitcher mode="store" />
               </View>
