@@ -3,7 +3,7 @@ import type { AxiosRequestConfig } from "axios";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-export const BASE_URL = "https://salesos.fastapicloud.dev/api/v1";
+export const BASE_URL = "https://storeflowapi.servi-pal.com/api/v1";
 
 export const apiClient = create({
   baseURL: BASE_URL,
@@ -29,7 +29,7 @@ const processQueue = (error: any, token: string | null) => {
   failedQueue = [];
 };
 
-async function getSessionData(): Promise<{
+export async function getSessionData(): Promise<{
   accessToken: string;
   refreshToken: string;
 } | null> {
@@ -106,6 +106,13 @@ apiClient.addMonitor((response) => {
     originalRequest._retry = true;
     isRefreshing = true;
 
+    let settleRefresh: (value: ApiResponse<any>) => void = () => {};
+    let rejectRefresh: (err: any) => void = () => {};
+    const refreshPromise = new Promise<ApiResponse<any>>((resolve, reject) => {
+      settleRefresh = resolve;
+      rejectRefresh = reject;
+    });
+
     getSessionData()
       .then((session) => {
         if (!session?.refreshToken) {
@@ -130,16 +137,18 @@ apiClient.addMonitor((response) => {
 
         return apiClient.any(originalRequest as any);
       })
+      .then(settleRefresh)
       .catch((err) => {
         processQueue(err, null);
         clearSession();
         onLogout?.();
+        rejectRefresh(err);
       })
       .finally(() => {
         isRefreshing = false;
       });
 
-    return new Promise<ApiResponse<any>>(() => {});
+    return refreshPromise as any;
   }
 
   return response;
