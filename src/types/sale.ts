@@ -3,6 +3,7 @@ export interface SaleItem {
   product_name: string;
   qty: number;
   unit_price: number;
+  extra?: number;
   discount?: number;
   tax_rate?: number;
 }

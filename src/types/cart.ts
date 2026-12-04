@@ -68,6 +68,7 @@ export interface CheckoutRequest {
   store_id?: string;
   coupon_code?: string;
   discount_id?: string;
+  payment_method?: string;
 }
 
 export interface VoidItemRequest {

@@ -7,6 +7,8 @@ interface Category {
 
 export interface Product {
   id: string;
+  /** Short public identifier the cart/checkout API uses for line items. */
+  public_id?: string;
   name: string;
   description?: string;
   price: number;

@@ -1,18 +1,18 @@
 import { activeSymbol } from "@/lib/currency";
-import { clearCartItems, createCart, getCart, voidCartItem } from "@/api/cart";
+import { checkoutCart, createCart, getCart, clearCartItems, voidCartItem } from "@/api/cart";
 import { validateCoupon } from "@/api/discount";
 import {
-  confirmPayment,
-  initiatePayment,
+  recordCashPayment,
   recordSplitPayment,
+  recordTransferPayment,
 } from "@/api/payments";
+import { getSaleById } from "@/api/sales";
 import { Button } from "@/components/button";
 import { ColorPalette, Colors } from "@/constants/theme";
 import useCartStore, { CartItem } from "@/hooks/use-cart-store";
 import { CartTaxLine, computeCartTax } from "@/lib/cart-tax";
 import { useSession } from "@/lib/ctx";
 import { useActiveStore } from "@/lib/store-context";
-import { incrementalSync, isOnline, queueEvent } from "@/sync/engine";
 import Lucide from "@react-native-vector-icons/lucide";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -1046,7 +1046,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const scheme = useColorScheme();
   const colors: ColorPalette = Colors[scheme === "dark" ? "dark" : "light"];
   const { user } = useSession();
-  const { resolvedStoreId: activeStoreId } = useActiveStore();
+  const { resolvedStoreId: activeStoreId, stores } = useActiveStore();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -1241,68 +1241,66 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const totalPaid = numCash + numTransfer;
   const isPaidValid = finalTotal > 0 && Math.abs(totalPaid - finalTotal) < 0.01;
   const remainingNeeded = Math.max(0, finalTotal - totalPaid);
-    const handleOfflineCheckout = async (method: PaymentMethod) => {
-      if (!items.length) throw new Error("Cart is empty");
-      const storeId = activeCart?.storeId || activeStoreId || user?.store_id || "";
-      if (!storeId) throw new Error("No store selected");
-      const cashierId = user?.user_id || "";
-      const total = finalTotal;
 
-      const saleItems = items.map((i) => ({
-        product_id: i.product.id,
-        product_name: i.product.name,
-        qty: i.quantity,
-        unit_price: i.product.price,
-        extra: i.extra ?? 0,
-        taxes: [],
-      }));
-
-      let payments: Array<{ method: "cash" | "transfer"; amount: number }> = [];
-
-      if (method === "split") {
-        if (numCash > 0) payments.push({ method: "cash", amount: numCash });
-        if (numTransfer > 0) payments.push({ method: "transfer", amount: numTransfer });
-        const paid = payments.reduce((sum, p) => sum + p.amount, 0);
-        if (Math.abs(paid - total) > 0.01) {
-          throw new Error("Payment totals must equal the sale total");
-        }
-      } else {
-        payments = [{ method, amount: total }];
-      }
-
-      const saleId = `sale-${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      await queueEvent("sale.created", {
-        offline_sale_id: saleId,
-        sale_number: `OFF-${saleId.slice(-8)}`,
-        store_id: storeId,
-        cashier_id: cashierId,
-        customer_name: activeCart?.customerName ?? null,
-        customer_phone: activeCart?.customerPhone ?? null,
-        items: saleItems,
-        discount: discountAmount,
-        notes: "",
-        total,
-        payments,
-      });
-
-      await deleteLocalCart(activeCartId);
-
-      const receipt: PaymentReceipt = {
-        cash: method === "cash" || method === "split" ? (method === "split" ? numCash : total) : 0,
-        transfer: method === "transfer" || method === "split" ? (method === "split" ? numTransfer : total) : 0,
-        card: 0,
-        total,
-        method,
+  // Build a PaymentReceipt from a SaleDetail returned by the API.
+  function saleToReceipt(
+    sale: Awaited<ReturnType<typeof getSaleById>>,
+    info: { businessName?: string; storeName?: string; storeAddress?: string } = {},
+  ): PaymentReceipt {
+    const items = (sale.items ?? []).map((item) => {
+      const discountPct = item.discount ?? 0;
+      const gross = (item.unit_price + (item.extra ?? 0)) * item.qty;
+      return {
+        product_name: item.product_name,
+        qty: item.qty,
+        unit_price: item.unit_price,
+        discount_pct: discountPct,
+        tax_rate: item.tax_rate ?? null,
+        line_total: gross * (1 - discountPct / 100),
       };
-      setLastPayment({ ...receipt, method: receipt.method as PaymentMethod });
-      setIsSuccess(true);
-      return { type: "cash", receipt };
+    });
+
+    const methods = Object.entries(sale.payment_methods ?? {})
+      .filter(([, amount]) => amount > 0)
+      .map(([method]) => method);
+    const paymentMethod = (methods.length > 1 ? "split" : (methods[0] ?? "cash")) as PaymentMethod;
+
+    const cashAmount = (sale.payment_methods?.cash ?? 0) as number;
+    const transferAmount = (sale.payment_methods?.transfer ?? 0) as number;
+    const cardAmount = (sale.payment_methods?.card ?? 0) as number;
+
+    const receiptData: ReceiptData = {
+      receipt_number: sale.sale_number,
+      business_name: info.businessName ?? "",
+      business_phone: "",
+      business_address: "",
+      logo_url: "",
+      store_name: info.storeName ?? "",
+      store_address: info.storeAddress ?? "",
+      sale_number: sale.sale_number,
+      created_at: sale.created_at ?? new Date().toISOString(),
+      customer_name: sale.customer_name ?? null,
+      items,
+      subtotal: sale.subtotal ?? sale.total,
+      discount: sale.discount ?? 0,
+      tax: sale.tax ?? 0,
+      tax_breakdown: sale.tax_breakdown ?? [],
+      total: sale.total,
+      amount_paid: sale.amount_paid,
+      payment_method: paymentMethod,
     };
 
-    // All payment methods (cash/transfer/split) queue a sale.created event
-    // and are processed identically online and offline via handleOfflineCheckout.
+    return {
+      cash: cashAmount,
+      transfer: transferAmount,
+      card: cardAmount,
+      total: sale.total,
+      method: paymentMethod,
+      receiptData,
+    };
+  }
 
-    const handleCheckout = async (method?: "cash" | "transfer" | "split") => {
+  const handleCheckout = async (method?: "cash" | "transfer" | "split") => {
     if (!isPaidValid) {
       Alert.alert(
         "Invalid Payment",
@@ -1312,7 +1310,88 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
     }
 
     const resolvedMethod = method ?? paymentMethod;
-    await handleOfflineCheckout(resolvedMethod);
+
+    // Online-only checkout — the sync engine is paused on main so offline
+    // queueEvent would never reach the server. Show a clear error if offline.
+    if (activeCartId.startsWith("local-")) {
+      Alert.alert("Offline Cart", "This cart was created offline. Reload to start a new sale.");
+      return;
+    }
+
+    const storeId = activeCart?.storeId || activeStoreId || user?.store_id || "";
+    if (!storeId) {
+      Alert.alert("No Store", "Select a store before checking out.");
+      return;
+    }
+
+    const cashAmount = resolvedMethod === "split" ? parseFloat(cashInput) || 0 : 0;
+    const transferAmount = resolvedMethod === "split" ? parseFloat(transferInput) || 0 : 0;
+
+    if (resolvedMethod === "split") {
+      if (cashAmount < 0 || transferAmount < 0) {
+        Alert.alert("Invalid Split", "Split amounts cannot be negative");
+        return;
+      }
+      if (Math.abs(cashAmount + transferAmount - finalTotal) > 0.01) {
+        Alert.alert(
+          "Invalid Split",
+          `Cash and transfer must add up to ${activeSymbol()}${finalTotal.toLocaleString()}`,
+        );
+        return;
+      }
+    }
+
+    // Build checkout items with public_id and extra for price overrides
+    const saleItems = items.map((line) => ({
+      product_public_id: line.product.public_id ?? "",
+      qty: line.quantity,
+      extra: line.extra ?? 0,
+    }));
+    const canSendItems = saleItems.every((item) => item.product_public_id);
+
+    try {
+      const checkout = await checkoutCart(activeCartId, {
+        store_id: storeId,
+        items: canSendItems ? saleItems : undefined,
+        coupon_code: activeCart?.couponCode ?? undefined,
+        payment_method: resolvedMethod === "split" ? "transfer" : resolvedMethod,
+      });
+
+      if (resolvedMethod === "split") {
+        if (Math.abs(cashAmount + transferAmount - checkout.total) > 0.01) {
+          Alert.alert(
+            "Amount Mismatch",
+            `Cash and transfer must add up to ${activeSymbol()}${checkout.total.toLocaleString()}`,
+          );
+          return;
+        }
+        await recordSplitPayment({
+          sale_id: checkout.sale_id,
+          splits: { cash: cashAmount, transfer: transferAmount },
+          customer_email: user?.email ?? "",
+        });
+      } else if (resolvedMethod === "cash") {
+        await recordCashPayment({ sale_id: checkout.sale_id, amount: checkout.total });
+      } else if (resolvedMethod === "transfer") {
+        await recordTransferPayment({ sale_id: checkout.sale_id, amount: checkout.total });
+      }
+
+      // Fetch the completed sale and build the receipt
+      const sale = await getSaleById(checkout.sale_id);
+      const storeInfo = stores.find((s) => s.id === storeId);
+      const storeName = storeInfo?.name;
+      const storeAddress = storeInfo?.address;
+
+      const receipt = saleToReceipt(sale, {
+        businessName: "",
+        storeName,
+        storeAddress,
+      });
+      setLastPayment(receipt);
+      setIsSuccess(true);
+    } catch (err: any) {
+      Alert.alert("Payment Failed", err?.message || "Something went wrong");
+    }
   };
 
   const handleFinishSuccess = async () => {
@@ -1326,32 +1405,27 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
 
     if (storeId) {
       try {
-        const offline = await isOnline() === false;
-        if (offline) {
-          createLocalCart("Offline Sale", storeId);
-        } else {
-          const res = await createCart({
-            store_id: storeId,
-            customer_name: "",
-            customer_phone: "",
-          });
-          useCartStore.setState((state) => ({
-            carts: [
-              ...state.carts,
-              {
-                id: res.id,
-                name: "New Sale",
-                sessionId: res.session_id,
-                storeId,
-                customerName: "",
-                customerPhone: "",
-                items: [],
-              },
-            ],
-            activeCartId: res.id,
-            storeCartIds: { ...state.storeCartIds, [storeId]: res.id },
-          }));
-        }
+        const res = await createCart({
+          store_id: storeId,
+          customer_name: "",
+          customer_phone: "",
+        });
+        useCartStore.setState((state) => ({
+          carts: [
+            ...state.carts,
+            {
+              id: res.id,
+              name: "New Sale",
+              sessionId: res.session_id,
+              storeId,
+              customerName: "",
+              customerPhone: "",
+              items: [],
+            },
+          ],
+          activeCartId: res.id,
+          storeCartIds: { ...state.storeCartIds, [storeId]: res.id },
+        }));
       } catch {}
     }
 

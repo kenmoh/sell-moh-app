@@ -37,10 +37,14 @@ export interface TaxEntry {
   name: string;
   rate: number;
   account_code?: string;
+  /** When true the price already includes this tax; it is deducted, not added. */
+  tax_inclusive?: boolean;
 }
 
 export interface ProductResponse {
   id: string;
+  /** Short public identifier the cart/checkout API uses for line items. */
+  public_id?: string;
   name: string;
   sku: string | null;
   selling_price: number;
