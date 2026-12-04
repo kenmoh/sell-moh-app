@@ -294,8 +294,8 @@ const POSScreen = () => {
                 if (!cartId) {
                   cartId = state.createLocalCart("Offline Sale", activeStoreId || undefined);
                 }
-                const offline = await isOnline();
-                if (cartId.startsWith("cart-") || offline) {
+                const offline = !(await isOnline());
+                if (cartId.startsWith("local-") || offline) {
                   state.addItem(item, 1, undefined, 0);
                   void state.saveLocalCart(cartId);
                   return;
