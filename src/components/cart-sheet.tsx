@@ -613,8 +613,10 @@ export const PaymentMethodTabs = ({
 interface SplitPaymentBoxProps {
   cashInput: string;
   transferInput: string;
+  cardInput: string;
   numCash: number;
   numTransfer: number;
+  numCard: number;
   totalPaid: number;
   totalPrice: number;
   isPaidValid: boolean;
@@ -622,14 +624,17 @@ interface SplitPaymentBoxProps {
   colors: ColorPalette;
   onCashChange: (val: string) => void;
   onTransferChange: (val: string) => void;
+  onCardChange: (val: string) => void;
   onSplitEven: () => void;
 }
 
 export const SplitPaymentBox = ({
   cashInput,
   transferInput,
+  cardInput,
   numCash,
   numTransfer,
+  numCard,
   totalPaid,
   totalPrice,
   isPaidValid,
@@ -637,6 +642,7 @@ export const SplitPaymentBox = ({
   colors,
   onCashChange,
   onTransferChange,
+  onCardChange,
   onSplitEven,
 }: SplitPaymentBoxProps) => {
   return (
@@ -704,12 +710,32 @@ export const SplitPaymentBox = ({
             ]}
           />
         </View>
+
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+            Card (₦)
+          </Text>
+          <TextInput
+            keyboardType="numeric"
+            value={cardInput}
+            onChangeText={onCardChange}
+            placeholder="0"
+            placeholderTextColor={colors.textSecondary}
+            style={[
+              styles.textInput,
+              {
+                backgroundColor: colors.backgroundElement,
+                color: colors.text,
+              },
+            ]}
+          />
+        </View>
       </View>
 
       <View style={styles.splitBreakdownRow}>
         <Text style={[styles.breakdownText, { color: colors.textSecondary }]}>
           Paid: {activeSymbol()}{numCash.toLocaleString()} (Cash) + ₦
-          {numTransfer.toLocaleString()} (Transfer) = {activeSymbol()}{totalPaid.toLocaleString()}
+          {numTransfer.toLocaleString()} (Transfer) + {activeSymbol()}{numCard.toLocaleString()} (Card) = {activeSymbol()}{totalPaid.toLocaleString()}
         </Text>
       </View>
 
@@ -945,17 +971,21 @@ interface CartPaymentSectionProps {
   paymentMethod: PaymentMethod;
   cashInput: string;
   transferInput: string;
+  cardInput: string;
   numCash: number;
   numTransfer: number;
+  numCard: number;
   totalPaid: number;
   isPaidValid: boolean;
   remainingNeeded: number;
   splitPaidCash: boolean;
   splitPaidTransfer: boolean;
+  splitPaidCard: boolean;
   colors: ColorPalette;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   onCashChange: (val: string) => void;
   onTransferChange: (val: string) => void;
+  onCardChange: (val: string) => void;
   onSplitEven: () => void;
   onCheckout: (method?: "cash" | "transfer" | "split") => void;
 }
@@ -969,17 +999,21 @@ export const CartPaymentSection = ({
   paymentMethod,
   cashInput,
   transferInput,
+  cardInput,
   numCash,
   numTransfer,
+  numCard,
   totalPaid,
   isPaidValid,
   remainingNeeded,
   splitPaidCash,
   splitPaidTransfer,
+  splitPaidCard,
   colors,
   onSelectPaymentMethod,
   onCashChange,
   onTransferChange,
+  onCardChange,
   onSplitEven,
   onCheckout,
 }: CartPaymentSectionProps) => {
@@ -1002,8 +1036,10 @@ export const CartPaymentSection = ({
         <SplitPaymentBox
           cashInput={cashInput}
           transferInput={transferInput}
+          cardInput={cardInput}
           numCash={numCash}
           numTransfer={numTransfer}
+          numCard={numCard}
           totalPaid={totalPaid}
           totalPrice={finalTotal}
           isPaidValid={isPaidValid}
@@ -1011,6 +1047,7 @@ export const CartPaymentSection = ({
           colors={colors}
           onCashChange={onCashChange}
           onTransferChange={onTransferChange}
+          onCardChange={onCardChange}
           onSplitEven={onSplitEven}
         />
       )}
@@ -1093,10 +1130,12 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [cashInput, setCashInput] = useState<string>("");
   const [transferInput, setTransferInput] = useState<string>("");
+  const [cardInput, setCardInput] = useState<string>("");
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [lastPayment, setLastPayment] = useState<PaymentReceipt | null>(null);
   const [splitPaidCash, setSplitPaidCash] = useState<boolean>(false);
   const [splitPaidTransfer, setSplitPaidTransfer] = useState<boolean>(false);
+  const [splitPaidCard, setSplitPaidCard] = useState<boolean>(false);
   const [splitPaidAmount, setSplitPaidAmount] = useState<{
     method: PaymentMethod;
     amount: number;
@@ -1178,51 +1217,13 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setPaymentMethod("cash");
       setCashInput("");
       setTransferInput("");
+      setCardInput("");
       setSplitPaidCash(false);
       setSplitPaidTransfer(false);
+      setSplitPaidCard(false);
       setSplitPaidAmount(null);
     }
   }, [visible]);
-
-  useEffect(() => {
-    const allPaid =
-      (numCash > 0 ? splitPaidCash : true) &&
-      (numTransfer > 0 ? splitPaidTransfer : true);
-
-    if (paymentMethod === "split" && allPaid && !isSuccess) {
-      setLastPayment({
-        cash: numCash,
-        transfer: numTransfer,
-        card: 0,
-        total: finalTotal,
-        method: "split",
-      });
-      setIsSuccess(true);
-    }
-  }, [splitPaidCash, splitPaidTransfer]);
-
-  const handleSelectPaymentMethod = (method: PaymentMethod) => {
-    setPaymentMethod(method);
-    if (method === "split" && finalTotal > 0) {
-      const third = Math.round(finalTotal / 3);
-      setCashInput(third.toString());
-      setTransferInput(third.toString());
-    }
-  };
-
-  const handleCashChange = (val: string) => {
-    setCashInput(val);
-  };
-
-  const handleTransferChange = (val: string) => {
-    setTransferInput(val);
-  };
-
-  const handleSplitEven = () => {
-    const third = Math.round(finalTotal / 3);
-    setCashInput(third.toString());
-    setTransferInput(third.toString());
-  };
 
   const numCash =
     paymentMethod === "cash"
@@ -1238,9 +1239,61 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         ? parseFloat(transferInput) || 0
         : 0;
 
-  const totalPaid = numCash + numTransfer;
+  const numCard =
+    paymentMethod === "split"
+      ? parseFloat(cardInput) || 0
+      : 0;
+
+  const totalPaid = numCash + numTransfer + numCard;
   const isPaidValid = finalTotal > 0 && Math.abs(totalPaid - finalTotal) < 0.01;
   const remainingNeeded = Math.max(0, finalTotal - totalPaid);
+
+  useEffect(() => {
+    const allPaid =
+      (numCash > 0 ? splitPaidCash : true) &&
+      (numTransfer > 0 ? splitPaidTransfer : true) &&
+      (numCard > 0 ? splitPaidCard : true);
+
+    if (paymentMethod === "split" && allPaid && !isSuccess) {
+      setLastPayment({
+        cash: numCash,
+        transfer: numTransfer,
+        card: numCard,
+        total: finalTotal,
+        method: "split",
+      });
+      setIsSuccess(true);
+    }
+  }, [splitPaidCash, splitPaidTransfer, splitPaidCard, numCard, numCash, numTransfer, paymentMethod, finalTotal, isSuccess]);
+
+  const handleSelectPaymentMethod = (method: PaymentMethod) => {
+    setPaymentMethod(method);
+    if (method === "split" && finalTotal > 0) {
+      const third = Math.round(finalTotal / 3);
+      setCashInput(third.toString());
+      setTransferInput(third.toString());
+      setCardInput(third.toString());
+    }
+  };
+
+  const handleCashChange = (val: string) => {
+    setCashInput(val);
+  };
+
+  const handleTransferChange = (val: string) => {
+    setTransferInput(val);
+  };
+
+  const handleCardChange = (val: string) => {
+    setCardInput(val);
+  };
+
+  const handleSplitEven = () => {
+    const third = Math.round(finalTotal / 3);
+    setCashInput(third.toString());
+    setTransferInput(third.toString());
+    setCardInput(third.toString());
+  };
 
   // Build a PaymentReceipt from a SaleDetail returned by the API.
   function saleToReceipt(
@@ -1326,16 +1379,17 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
 
     const cashAmount = resolvedMethod === "split" ? parseFloat(cashInput) || 0 : 0;
     const transferAmount = resolvedMethod === "split" ? parseFloat(transferInput) || 0 : 0;
+    const cardAmount = resolvedMethod === "split" ? parseFloat(cardInput) || 0 : 0;
 
     if (resolvedMethod === "split") {
-      if (cashAmount < 0 || transferAmount < 0) {
+      if (cashAmount < 0 || transferAmount < 0 || cardAmount < 0) {
         Alert.alert("Invalid Split", "Split amounts cannot be negative");
         return;
       }
-      if (Math.abs(cashAmount + transferAmount - finalTotal) > 0.01) {
+      if (Math.abs(cashAmount + transferAmount + cardAmount - finalTotal) > 0.01) {
         Alert.alert(
           "Invalid Split",
-          `Cash and transfer must add up to ${activeSymbol()}${finalTotal.toLocaleString()}`,
+          `Cash, transfer and card must add up to ${activeSymbol()}${finalTotal.toLocaleString()}`,
         );
         return;
       }
@@ -1358,16 +1412,16 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       });
 
       if (resolvedMethod === "split") {
-        if (Math.abs(cashAmount + transferAmount - checkout.total) > 0.01) {
+        if (Math.abs(cashAmount + transferAmount + cardAmount - checkout.total) > 0.01) {
           Alert.alert(
             "Amount Mismatch",
-            `Cash and transfer must add up to ${activeSymbol()}${checkout.total.toLocaleString()}`,
+            `Cash, transfer and card must add up to ${activeSymbol()}${checkout.total.toLocaleString()}`,
           );
           return;
         }
         await recordSplitPayment({
           sale_id: checkout.sale_id,
-          splits: { cash: cashAmount, transfer: transferAmount },
+          splits: { cash: cashAmount, transfer: transferAmount, card: cardAmount },
           customer_email: user?.email ?? "",
         });
       } else if (resolvedMethod === "cash") {
@@ -1602,17 +1656,21 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
                   paymentMethod={paymentMethod}
                   cashInput={cashInput}
                   transferInput={transferInput}
+                  cardInput={cardInput}
                   numCash={numCash}
                   numTransfer={numTransfer}
+                  numCard={numCard}
                   totalPaid={totalPaid}
                   isPaidValid={isPaidValid}
                   remainingNeeded={remainingNeeded}
                   splitPaidCash={splitPaidCash}
                   splitPaidTransfer={splitPaidTransfer}
+                  splitPaidCard={splitPaidCard}
                   colors={colors}
                   onSelectPaymentMethod={handleSelectPaymentMethod}
                   onCashChange={handleCashChange}
                   onTransferChange={handleTransferChange}
+                  onCardChange={handleCardChange}
                   onSplitEven={handleSplitEven}
                   onCheckout={handleCheckout}
                 />
