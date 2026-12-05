@@ -378,21 +378,19 @@ export const CartItemRow = ({
           </TouchableOpacity>
         </View>
 
-        <View style={{ alignItems: "flex-end", gap: 2 }}>
-          <Text style={[styles.itemCategory, { fontSize: 11 }]}>
-            Override
-          </Text>
+        <View style={{ alignItems: "flex-end", gap: 0 }}>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: colors.backgroundElement,
-              color: colors.text,
-              paddingHorizontal: 4,
-              paddingVertical: 2,
-              fontSize: 12,
-              width: 70,
-            }}
+            style={[
+              styles.overrideInput,
+              {
+                backgroundColor: colors.backgroundElement,
+                color: colors.text,
+                width: 80,
+              },
+            ]}
             value={effectivePrice.toString()}
+            placeholder="Override"
+            placeholderTextColor={colors.textSecondary}
             onChangeText={(text) => {
               const v = text.trim();
               const parsed = v === "" ? undefined : parseFloat(v);
@@ -1905,6 +1903,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
     fontWeight: "600",
+  },
+  overrideInput: {
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    fontSize: 13,
+    fontWeight: "500",
   },
   splitBreakdownRow: {
     paddingTop: 4,
