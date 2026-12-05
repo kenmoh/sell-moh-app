@@ -90,22 +90,27 @@ export default function PaymentDetailsSheet({
 
   const handleSplitEven = () => {
     if (!display) return;
-    const third = Math.round(display.amount / 3);
+    const amount = display.amount;
+    const base = Math.floor(amount / 3);
+    const remainder = amount - base * 3;
+    // Add remainder to cash to avoid floating point issues
     setSplitInputs({
-      cash: third.toString(),
-      transfer: third.toString(),
-      card: third.toString(),
+      cash: (base + remainder).toString(),
+      transfer: base.toString(),
+      card: base.toString(),
     });
   };
 
   const handleMethodSelect = (method: string) => {
     setSelectedMethod(method);
     if (method === "split") {
-      const third = Math.round(display?.amount ?? 0 / 3);
+      const amount = display?.amount ?? 0;
+      const base = Math.floor(amount / 3);
+      const remainder = amount - base * 3;
       setSplitInputs({
-        cash: third.toString(),
-        transfer: third.toString(),
-        card: third.toString(),
+        cash: (base + remainder).toString(),
+        transfer: base.toString(),
+        card: base.toString(),
       });
     } else {
       setSplitInputs({ cash: "", transfer: "", card: "" });
@@ -475,7 +480,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   methodPillText: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "500",
   },
   methodContent: {
