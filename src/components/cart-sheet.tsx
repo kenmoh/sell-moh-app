@@ -18,9 +18,9 @@ import Lucide from "@react-native-vector-icons/lucide";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -1031,6 +1031,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const updateItemExtra = useCartStore((s) => s.updateItemExtra);
   const setCartCoupon = useCartStore((s) => s.setCartCoupon);
   const clearCartCoupon = useCartStore((s) => s.clearCartCoupon);
+  const { error, success, warning } = useToast();
 
   const activeCart = carts.find((c) => c.id === activeCartId);
   const items = activeCart?.items ?? [];
@@ -1126,14 +1127,11 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
             result.discount_amount,
           );
         } else {
-          Alert.alert(
-            "Invalid Coupon",
-            result.message || "This coupon is not valid",
-          );
+          error("Invalid Coupon", result.message || "This coupon is not valid");
         }
       },
       onError: () => {
-        Alert.alert("Error", "Failed to validate coupon. Please try again.");
+        error("Error", "Failed to validate coupon. Please try again.");
       },
     });
 
@@ -1291,10 +1289,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
 
   const handleCheckout = async (method?: "cash" | "transfer" | "card" | "split") => {
     if (!isPaidValid) {
-      Alert.alert(
-        "Invalid Payment",
-        `Payment total must equal ${activeSymbol()}${finalTotal.toLocaleString()}`,
-      );
+      error("Invalid Payment", `Payment total must equal ${activeSymbol()}${finalTotal.toLocaleString()}`);
       return;
     }
     setIsSubmitting(true);
@@ -1304,13 +1299,13 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
     // Online-only checkout — the sync engine is paused on main so offline
     // queueEvent would never reach the server. Show a clear error if offline.
     if (activeCartId.startsWith("local-")) {
-      Alert.alert("Offline Cart", "This cart was created offline. Reload to start a new sale.");
+      error("Offline Cart", "This cart was created offline. Reload to start a new sale.");
       return;
     }
 
     const storeId = activeCart?.storeId || activeStoreId || user?.store_id || "";
     if (!storeId) {
-      Alert.alert("No Store", "Select a store before checking out.");
+      error("No Store", "Select a store before checking out.");
       return;
     }
 
@@ -1320,15 +1315,12 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
 
     if (resolvedMethod === "split") {
       if (cashAmount < 0 || transferAmount < 0 || cardAmount < 0) {
-        Alert.alert("Invalid Split", "Split amounts cannot be negative");
+        error("Invalid Split", "Split amounts cannot be negative");
         return;
       }
       // Validate against client total first
       if (Math.abs(cashAmount + transferAmount + cardAmount - finalTotal) > 0.01) {
-        Alert.alert(
-          "Invalid Split",
-          `Cash, transfer and card must add up to ${activeSymbol()}${finalTotal.toLocaleString()}`,
-        );
+        error("Invalid Split", `Cash, transfer and card must add up to ${activeSymbol()}${finalTotal.toLocaleString()}`);
         return;
       }
     }
@@ -1401,7 +1393,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setLastPayment(receipt);
       setIsSuccess(true);
     } catch (err: any) {
-      Alert.alert("Payment Failed", err?.message || "Something went wrong");
+      error("Payment Failed", err?.message || "Something went wrong");
     } finally {
       setIsSubmitting(false);
     }
@@ -1533,7 +1525,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setVoidQty("");
       setVoidPinVisible(false);
     } catch (e: any) {
-      Alert.alert("Error", e?.message || "Invalid PIN or void failed");
+      error("Error", e?.message || "Invalid PIN or void failed");
     }
   };
 

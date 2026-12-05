@@ -7,9 +7,9 @@ import { PendingPayment } from "@/types/payments";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 import {
   ActivityIndicator,
-  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -48,6 +48,7 @@ export default function PaymentDetailsSheet({
   const [selectedMethod, setSelectedMethod] = useState<string>("cash");
   const queryClient = useQueryClient();
   const { user } = useSession();
+  const { error, success } = useToast();
 
   // Initialize selected method and split inputs when payment changes
   useEffect(() => {
@@ -153,10 +154,10 @@ export default function PaymentDetailsSheet({
         }
 
         await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
-        Alert.alert("Success", "Payment confirmed");
+        success("Success", "Payment confirmed");
         onVisibleChange(false);
       } catch (e: any) {
-        Alert.alert("Error", e.message || "Payment failed");
+        error("Error", e.message || "Payment failed");
       } finally {
         setPaying(false);
       }
@@ -165,7 +166,7 @@ export default function PaymentDetailsSheet({
 
     // Split payment - record all three methods
     if (!isPaidValid) {
-      Alert.alert(
+      error(
         "Invalid Split",
         remainingNeeded > 0
           ? `${activeSymbol()}${remainingNeeded.toLocaleString()} remaining to match total ${activeSymbol()}${display.amount.toLocaleString()}`
@@ -192,10 +193,10 @@ export default function PaymentDetailsSheet({
       });
 
       await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
-      Alert.alert("Success", "Split payment recorded");
+      success("Success", "Split payment recorded");
       onVisibleChange(false);
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Payment failed");
+      error("Error", e.message || "Payment failed");
     } finally {
       setPaying(false);
     }
