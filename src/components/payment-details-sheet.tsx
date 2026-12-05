@@ -1,5 +1,5 @@
 import { activeSymbol } from "@/lib/currency";
-import { confirmPayment, recordSplitPayment } from "@/api/payments";
+import { confirmPayment, recordCardPayment, recordSplitPayment } from "@/api/payments";
 import { Button } from "@/components/button";
 import { Colors, ColorPalette } from "@/constants/theme";
 import { useSession } from "@/lib/ctx";
@@ -29,6 +29,7 @@ const METHODS = [
   { key: "cash", label: "Cash", icon: "banknote" },
   { key: "card", label: "Card", icon: "credit-card" },
   { key: "transfer", label: "Transfer", icon: "building-2" },
+  { key: "split", label: "Split", icon: "pie-chart" },
 ] as const;
 
 export default function PaymentDetailsSheet({
@@ -44,21 +45,34 @@ export default function PaymentDetailsSheet({
     transfer: string;
     card: string;
   }>({ cash: "", transfer: "", card: "" });
+  const [selectedMethod, setSelectedMethod] = useState<string>("cash");
   const queryClient = useQueryClient();
   const { user } = useSession();
 
-  // Initialize split inputs when payment is selected
+  // Initialize selected method and split inputs when payment changes
   useEffect(() => {
-    if (!payment || payment.method !== "split") return;
-    const third = Math.round(payment.amount / 3);
-    setSplitInputs({
-      cash: third.toString(),
-      transfer: third.toString(),
-      card: third.toString(),
-    });
+    if (!payment) return;
+    setSelectedMethod(payment.method);
+    if (payment.method === "split") {
+      const third = Math.round(payment.amount / 3);
+      setSplitInputs({
+        cash: third.toString(),
+        transfer: third.toString(),
+        card: third.toString(),
+      });
+    } else {
+      setSplitInputs({ cash: "", transfer: "", card: "" });
+    }
   }, [payment]);
 
-  const display = payment;
+  // Derived display data using selected method
+  const display = useMemo(() => {
+    if (!payment) return null;
+    return {
+      ...payment,
+      method: selectedMethod,
+    };
+  }, [payment, selectedMethod]);
 
   const numCash = parseFloat(splitInputs.cash) || 0;
   const numTransfer = parseFloat(splitInputs.transfer) || 0;
@@ -68,6 +82,7 @@ export default function PaymentDetailsSheet({
     ? display.amount > 0 && Math.abs(totalPaid - display.amount) < 0.01
     : false;
   const remainingNeeded = Math.max(0, (display?.amount ?? 0) - totalPaid);
+  const isSplit = display?.method === "split";
 
   const handleSplitChange = (method: "cash" | "transfer" | "card", val: string) => {
     setSplitInputs((prev) => ({ ...prev, [method]: val }));
@@ -83,14 +98,55 @@ export default function PaymentDetailsSheet({
     });
   };
 
+  const handleMethodSelect = (method: string) => {
+    setSelectedMethod(method);
+    if (method === "split") {
+      const third = Math.round(display?.amount ?? 0 / 3);
+      setSplitInputs({
+        cash: third.toString(),
+        transfer: third.toString(),
+        card: third.toString(),
+      });
+    } else {
+      setSplitInputs({ cash: "", transfer: "", card: "" });
+    }
+  };
+
   const handlePayNow = async () => {
     if (!display || paying) return;
 
+    // Single method - record full amount
     if (display.method === "cash" || display.method === "transfer" || display.method === "card") {
-      // Single method - record full amount
       try {
         setPaying(true);
-        await confirmPayment({ intent_id: display.intent_id });
+
+        // If method was switched from original intent, use direct recording
+        const originalMethod = payment?.method;
+        const switched = originalMethod && originalMethod !== display.method;
+
+        if (display.method === "card" || switched) {
+          // For card or any switched method, record directly via split endpoint
+          if (display.method === "card" || switched) {
+            // Need sale_id - for switched methods, we need to confirm the intent first
+            // to create the sale, then record the payment
+            if (switched) {
+              // Confirm intent first to create sale, then record with new method
+              const confirmed = await confirmPayment({ intent_id: display.intent_id });
+              await recordSplitPayment({
+                sale_id: confirmed.sale_id,
+                splits: { [display.method]: display.amount },
+                customer_email: user?.email ?? "",
+              });
+            } else {
+              // Card without switch - record directly
+              await recordCardPayment(display.sale_id, display.amount, user?.email ?? "");
+            }
+          }
+        } else {
+          // Cash/transfer without switch - use confirmPayment
+          await confirmPayment({ intent_id: display.intent_id });
+        }
+
         await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
         Alert.alert("Success", "Payment confirmed");
         onVisibleChange(false);
@@ -142,8 +198,6 @@ export default function PaymentDetailsSheet({
 
   if (!display) return null;
 
-  const isSplit = display.method === "split";
-
   return (
     <AppBottomSheet
       visible={visible}
@@ -170,14 +224,14 @@ export default function PaymentDetailsSheet({
         </Text>
       </View>
 
-      {/* Method selector pills */}
+      {/* Method selector pills - clickable to switch */}
       <View style={styles.methodSection}>
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
           Payment method
         </Text>
         <View style={styles.methodPills}>
           {METHODS.map((m) => {
-            const isActive = m.key === display.method;
+            const isActive = m.key === selectedMethod;
             return (
               <TouchableOpacity
                 key={m.key}
@@ -192,7 +246,8 @@ export default function PaymentDetailsSheet({
                       : colors.backgroundSelected,
                   },
                 ]}
-                disabled={isActive}
+                onPress={() => handleMethodSelect(m.key)}
+                disabled={paying}
               >
                 <Lucide
                   name={m.icon as any}
