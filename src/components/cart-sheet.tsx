@@ -3,6 +3,7 @@ import { checkoutCart, createCart, getCart, clearCartItems, voidCartItem } from 
 import { validateCoupon } from "@/api/discount";
 import {
   recordCashPayment,
+  recordCardPayment,
   recordSplitPayment,
   recordTransferPayment,
 } from "@/api/payments";
@@ -36,7 +37,7 @@ import type { ReceiptData } from "@/types/payments";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
-export type PaymentMethod = "cash" | "transfer" | "split";
+export type PaymentMethod = "cash" | "transfer" | "card" | "split";
 
 export interface PaymentReceipt {
   cash: number;
@@ -570,6 +571,7 @@ export const PaymentMethodTabs = ({
   const methods: { key: PaymentMethod; label: string; icon: string }[] = [
     { key: "cash", label: "Cash", icon: "banknote" },
     { key: "transfer", label: "Transfer", icon: "arrow-left-right" },
+    { key: "card", label: "Card", icon: "credit-card" },
     { key: "split", label: "Split", icon: "pie-chart" },
   ];
 
@@ -827,8 +829,7 @@ interface CartCheckoutButtonProps {
   isPaidValid: boolean;
   numCash: number;
   numTransfer: number;
-  splitPaidCash: boolean;
-  splitPaidTransfer: boolean;
+  numCard: number;
   onCheckout: (method?: "cash" | "transfer" | "split") => void;
 }
 
@@ -840,8 +841,7 @@ export const CartCheckoutButton = ({
   isPaidValid,
   numCash,
   numTransfer,
-  splitPaidCash,
-  splitPaidTransfer,
+  numCard,
   onCheckout,
 }: CartCheckoutButtonProps) => {
   const isSplit = paymentMethod === "split";
@@ -849,94 +849,21 @@ export const CartCheckoutButton = ({
   if (isSplit) {
     return (
       <Animated.View
-        style={styles.splitButtonRow}
+        entering={FadeIn.duration(200)}
         layout={Layout.springify()
           .damping(SPLIT_SPRING.damping)
           .stiffness(SPLIT_SPRING.stiffness)}
       >
-        {numCash > 0 && (
-          <Animated.View
-            entering={FadeIn.duration(180)
-              .delay(60)
-              .springify()
-              .damping(12)
-              .stiffness(120)}
-            exiting={FadeOut.duration(120)}
-            layout={Layout.springify()
-              .damping(SPLIT_SPRING.damping)
-              .stiffness(SPLIT_SPRING.stiffness)}
-            style={{ flex: 1 }}
-          >
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => onCheckout("cash")}
-              disabled={!isPaidValid || splitPaidCash}
-              style={[
-                styles.splitButton,
-                {
-                  backgroundColor: splitPaidCash
-                    ? "#10b98140"
-                    : isPaidValid
-                      ? "#10b981"
-                      : "#10b98170",
-                },
-              ]}
-            >
-              <Lucide
-                name={splitPaidCash ? "check-circle" : "banknote"}
-                size={18}
-                color="#ffffff"
-              />
-              <Text style={styles.splitButtonText}>
-                {splitPaidCash
-                  ? `✓ ${activeSymbol()}${numCash.toLocaleString()}`
-                  : `${activeSymbol()}${numCash.toLocaleString()}`}
-              </Text>
-            </TouchableOpacity>
-          </Animated.View>
-        )}
-
-        {numTransfer > 0 && (
-          <Animated.View
-            entering={FadeIn.duration(180)
-              .delay(180)
-              .springify()
-              .damping(12)
-              .stiffness(120)}
-            exiting={FadeOut.duration(120)}
-            layout={Layout.springify()
-              .damping(SPLIT_SPRING.damping)
-              .stiffness(SPLIT_SPRING.stiffness)}
-            style={{ flex: 1 }}
-          >
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => onCheckout("transfer")}
-              disabled={!isPaidValid || splitPaidTransfer}
-              style={[
-                styles.splitButton,
-                {
-                  backgroundColor: splitPaidTransfer
-                    ? "#3b82f640"
-                    : isPaidValid
-                      ? "#3b82f6"
-                      : "#3b82f670",
-                },
-              ]}
-            >
-              <Lucide
-                name={splitPaidTransfer ? "check-circle" : "arrow-left-right"}
-                size={18}
-                color="#ffffff"
-              />
-              <Text style={styles.splitButtonText}>
-                {splitPaidTransfer
-                  ? `✓ ${activeSymbol()}${numTransfer.toLocaleString()}`
-                  : `${activeSymbol()}${numTransfer.toLocaleString()}`}
-              </Text>
-            </TouchableOpacity>
-          </Animated.View>
-        )}
+        <Button
+          disabled={!isPaidValid}
+          fullWidth
+          leftIcon={(color) => (
+            <Lucide name="check-circle" size={20} color={color} />
+          )}
+          onPress={() => onCheckout("split")}
+          style={{ marginTop: 4 }}
+          title={`Record Split: ${activeSymbol()}${totalPrice.toLocaleString()} (Cash: ${activeSymbol()}${numCash.toLocaleString()}, Transfer: ${activeSymbol()}${numTransfer.toLocaleString()}, Card: ${activeSymbol()}${numCard.toLocaleString()})`}
+        />
       </Animated.View>
     );
   }
@@ -1067,8 +994,7 @@ export const CartPaymentSection = ({
         isPaidValid={isPaidValid}
         numCash={numCash}
         numTransfer={numTransfer}
-        splitPaidCash={splitPaidCash}
-        splitPaidTransfer={splitPaidTransfer}
+        numCard={numCard}
         onCheckout={onCheckout}
       />
     </View>
@@ -1353,7 +1279,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
     };
   }
 
-  const handleCheckout = async (method?: "cash" | "transfer" | "split") => {
+  const handleCheckout = async (method?: "cash" | "transfer" | "card" | "split") => {
     if (!isPaidValid) {
       Alert.alert(
         "Invalid Payment",
@@ -1428,6 +1354,8 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         await recordCashPayment({ sale_id: checkout.sale_id, amount: checkout.total });
       } else if (resolvedMethod === "transfer") {
         await recordTransferPayment({ sale_id: checkout.sale_id, amount: checkout.total });
+      } else if (resolvedMethod === "card") {
+        await recordCardPayment(checkout.sale_id, checkout.total, user?.email ?? "");
       }
 
       // Fetch the completed sale and build the receipt

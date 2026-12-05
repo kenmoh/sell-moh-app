@@ -1,20 +1,18 @@
 import { activeSymbol } from "@/lib/currency";
-import { confirmPayment, switchPaymentMethod } from "@/api/payments";
+import { confirmPayment, recordSplitPayment } from "@/api/payments";
 import { Button } from "@/components/button";
 import { Colors, ColorPalette } from "@/constants/theme";
 import { useSession } from "@/lib/ctx";
-import { usePaymentStatus } from "@/hooks/usePaymentStatus";
-import { InitiatePaymentResult, PendingPayment } from "@/types/payments";
+import { PendingPayment } from "@/types/payments";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQueryClient } from "@tanstack/react-query";
-import * as Clipboard from "expo-clipboard";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   useColorScheme,
   View,
@@ -40,123 +38,101 @@ export default function PaymentDetailsSheet({
 }: PaymentDetailsSheetProps) {
   const scheme = useColorScheme();
   const colors: ColorPalette = Colors[scheme === "dark" ? "dark" : "light"];
-  const [copied, setCopied] = useState(false);
-  const [switching, setSwitching] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
-  const [activeIntent, setActiveIntent] = useState<InitiatePaymentResult | null>(null);
+  const [splitInputs, setSplitInputs] = useState<{
+    cash: string;
+    transfer: string;
+    card: string;
+  }>({ cash: "", transfer: "", card: "" });
   const queryClient = useQueryClient();
   const { user } = useSession();
 
-  // Reset activeIntent when a different payment is selected
+  // Initialize split inputs when payment is selected
   useEffect(() => {
-    setActiveIntent(null);
-  }, [payment?.intent_id]);
+    if (!payment || payment.method !== "split") return;
+    const third = Math.round(payment.amount / 3);
+    setSplitInputs({
+      cash: third.toString(),
+      transfer: third.toString(),
+      card: third.toString(),
+    });
+  }, [payment]);
 
-  // Derive display data: activeIntent overrides payment prop
-  const display = useMemo(() => {
-    if (!payment) return null;
-    if (!activeIntent) return payment;
+  const display = payment;
 
-    return {
-      ...payment,
-      intent_id: activeIntent.intent_id,
-      method: activeIntent.method,
-      amount: activeIntent.amount,
-      tx_ref: activeIntent.tx_ref,
-      authorization_url: activeIntent.payment_url ?? payment.authorization_url,
-      qr_code_base64: activeIntent.qr_code_base64 ?? payment.qr_code_base64,
-      account_number: activeIntent.account_number ?? payment.account_number,
-      bank_name: activeIntent.bank_name ?? payment.bank_name,
-      expiry_date: activeIntent.expiry_date ?? payment.expiry_date,
-    };
-  }, [payment, activeIntent]);
+  const numCash = parseFloat(splitInputs.cash) || 0;
+  const numTransfer = parseFloat(splitInputs.transfer) || 0;
+  const numCard = parseFloat(splitInputs.card) || 0;
+  const totalPaid = numCash + numTransfer + numCard;
+  const isPaidValid = display?.amount
+    ? display.amount > 0 && Math.abs(totalPaid - display.amount) < 0.01
+    : false;
+  const remainingNeeded = Math.max(0, (display?.amount ?? 0) - totalPaid);
 
-  // Poll using the active intent_id
-  const activeIntentId = display?.intent_id ?? null;
-  const { data: status } = usePaymentStatus(
-    activeIntentId,
-    visible && !!activeIntentId,
-  );
-
-  useEffect(() => {
-    if (status?.status === "completed") {
-      queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
-      onVisibleChange(false);
-    }
-  }, [status?.status, onVisibleChange, queryClient]);
-
-  const handleCopy = async (text: string) => {
-    await Clipboard.setStringAsync(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleSplitChange = (method: "cash" | "transfer" | "card", val: string) => {
+    setSplitInputs((prev) => ({ ...prev, [method]: val }));
   };
 
-  const handleSwitchMethod = async (newMethod: string) => {
-    if (!display || switching || paying) return;
-    if (newMethod === display.method) return; // Already active
-
-    Alert.alert(
-      "Switch Payment Method",
-      `Switch from ${display.method} to ${newMethod}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Switch",
-          onPress: async () => {
-            try {
-              setSwitching(newMethod);
-              const result = await switchPaymentMethod(
-                display.intent_id,
-                newMethod as "card" | "transfer" | "cash",
-                user?.email ?? "",
-              );
-              // Store the new intent data — sheet stays open
-              setActiveIntent(result);
-              await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
-            } catch (e: any) {
-              // If intent is already completed/cancelled, close and refresh
-              const msg = e?.message || "";
-              if (msg.includes("not pending") || msg.includes("not found")) {
-                await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
-                onVisibleChange(false);
-                return;
-              }
-              Alert.alert("Error", msg || "Failed to switch method");
-            } finally {
-              setSwitching(null);
-            }
-          },
-        },
-      ],
-    );
+  const handleSplitEven = () => {
+    if (!display) return;
+    const third = Math.round(display.amount / 3);
+    setSplitInputs({
+      cash: third.toString(),
+      transfer: third.toString(),
+      card: third.toString(),
+    });
   };
 
   const handlePayNow = async () => {
     if (!display || paying) return;
 
-    try {
-      setPaying(true);
-
-      if (display.method === "cash") {
-        // Cash is recorded immediately - no Flutterwave needed
+    if (display.method === "cash" || display.method === "transfer" || display.method === "card") {
+      // Single method - record full amount
+      try {
+        setPaying(true);
         await confirmPayment({ intent_id: display.intent_id });
         await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
         Alert.alert("Success", "Payment confirmed");
         onVisibleChange(false);
-      } else if (display.method === "card") {
-        // Card uses Flutterwave payment link
-        const url = display.authorization_url;
-        if (url) {
-          await Clipboard.setStringAsync(url);
-          Alert.alert("Copied", "Payment link copied to clipboard");
-        }
-      } else if (display.method === "transfer") {
-        // Transfer shows account details for manual transfer
-        if (display.account_number) {
-          await Clipboard.setStringAsync(display.account_number);
-          Alert.alert("Copied", "Account number copied to clipboard");
-        }
+      } catch (e: any) {
+        Alert.alert("Error", e.message || "Payment failed");
+      } finally {
+        setPaying(false);
       }
+      return;
+    }
+
+    // Split payment - record all three methods
+    if (!isPaidValid) {
+      Alert.alert(
+        "Invalid Split",
+        remainingNeeded > 0
+          ? `${activeSymbol()}${remainingNeeded.toLocaleString()} remaining to match total ${activeSymbol()}${display.amount.toLocaleString()}`
+          : `Entered amount exceeds total ${activeSymbol()}${display.amount.toLocaleString()}`,
+      );
+      return;
+    }
+
+    try {
+      setPaying(true);
+
+      // First confirm the intent to create the sale
+      await confirmPayment({ intent_id: display.intent_id });
+
+      // Then record the split payment
+      await recordSplitPayment({
+        sale_id: display.sale_id,
+        splits: {
+          cash: numCash > 0 ? numCash : undefined,
+          transfer: numTransfer > 0 ? numTransfer : undefined,
+          card: numCard > 0 ? numCard : undefined,
+        },
+        customer_email: user?.email ?? "",
+      });
+
+      await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
+      Alert.alert("Success", "Split payment recorded");
+      onVisibleChange(false);
     } catch (e: any) {
       Alert.alert("Error", e.message || "Payment failed");
     } finally {
@@ -165,6 +141,8 @@ export default function PaymentDetailsSheet({
   };
 
   if (!display) return null;
+
+  const isSplit = display.method === "split";
 
   return (
     <AppBottomSheet
@@ -192,7 +170,7 @@ export default function PaymentDetailsSheet({
         </Text>
       </View>
 
-      {/* Method selector pills — always show all 3 */}
+      {/* Method selector pills */}
       <View style={styles.methodSection}>
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
           Payment method
@@ -200,7 +178,6 @@ export default function PaymentDetailsSheet({
         <View style={styles.methodPills}>
           {METHODS.map((m) => {
             const isActive = m.key === display.method;
-            const isSwitching = switching === m.key;
             return (
               <TouchableOpacity
                 key={m.key}
@@ -213,24 +190,15 @@ export default function PaymentDetailsSheet({
                     borderColor: isActive
                       ? colors.buttonPrimary
                       : colors.backgroundSelected,
-                    opacity: isSwitching ? 0.6 : 1,
                   },
                 ]}
-                onPress={() => handleSwitchMethod(m.key)}
-                disabled={!!switching || !!paying || isActive}
+                disabled={isActive}
               >
-                {isSwitching ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={isActive ? "#fff" : colors.buttonPrimary}
-                  />
-                ) : (
-                  <Lucide
-                    name={m.icon as any}
-                    size={18}
-                    color={isActive ? "#fff" : colors.buttonPrimary}
-                  />
-                )}
+                <Lucide
+                  name={m.icon as any}
+                  size={18}
+                  color={isActive ? "#fff" : colors.buttonPrimary}
+                />
                 <Text
                   style={[
                     styles.methodPillText,
@@ -245,132 +213,154 @@ export default function PaymentDetailsSheet({
         </View>
       </View>
 
-      {/* Method-specific content */}
-      {display.method === "cash" && (
-        <View style={styles.methodContent}>
-          <View style={[styles.methodInfoCard, { backgroundColor: colors.backgroundElement }]}>
-            <Lucide name="banknote" size={32} color={colors.buttonPrimary} />
-            <Text style={[styles.methodInfoTitle, { color: colors.text }]}>
-              Cash Payment
+      {/* Split payment inputs - matches cart split UI */}
+      {isSplit && (
+        <View style={[styles.splitBox, { backgroundColor: colors.card, borderColor: colors.backgroundElement }]}>
+          <View style={styles.splitHeaderRow}>
+            <Text style={[styles.splitBoxTitle, { color: colors.text }]}>
+              Split Payment Details
             </Text>
-            <Text style={[styles.methodInfoSubtitle, { color: colors.textSecondary }]}>
-              Collect cash from the customer, then confirm below.
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleSplitEven}
+              style={styles.fiftyFiftyBtn}
+            >
+              <Text style={styles.fiftyFiftyText}>Split Even</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.splitInputGroup}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                Cash (₦)
+              </Text>
+              <TextInput
+                keyboardType="numeric"
+                value={splitInputs.cash}
+                onChangeText={(val) => handleSplitChange("cash", val)}
+                placeholder="0"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    color: colors.text,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                Transfer (₦)
+              </Text>
+              <TextInput
+                keyboardType="numeric"
+                value={splitInputs.transfer}
+                onChangeText={(val) => handleSplitChange("transfer", val)}
+                placeholder="0"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    color: colors.text,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
+                Card (₦)
+              </Text>
+              <TextInput
+                keyboardType="numeric"
+                value={splitInputs.card}
+                onChangeText={(val) => handleSplitChange("card", val)}
+                placeholder="0"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: colors.backgroundElement,
+                    color: colors.text,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          <View style={styles.splitBreakdownRow}>
+            <Text style={[styles.breakdownText, { color: colors.textSecondary }]}>
+              Paid: {activeSymbol()}{numCash.toLocaleString()} (Cash) + {activeSymbol()}{numTransfer.toLocaleString()} (Transfer) + {activeSymbol()}{numCard.toLocaleString()} (Card) = {activeSymbol()}{totalPaid.toLocaleString()}
             </Text>
           </View>
-          <Button
-            fullWidth
-            leftIcon={(color) => (
-              <Lucide name="check-circle" size={18} color={color} />
-            )}
-            loading={paying}
-            loadingTitle="Confirming..."
-            onPress={handlePayNow}
-            title="Confirm Cash Payment"
-          />
+
+          {!isPaidValid && (
+            <Text style={[styles.warningText, { color: colors.error }]}>
+              {remainingNeeded > 0
+                ? `${activeSymbol()}${remainingNeeded.toLocaleString()} remaining to match total ${activeSymbol()}${display.amount.toLocaleString()}`
+                : `Entered amount exceeds total ${activeSymbol()}${display.amount.toLocaleString()}`}
+            </Text>
+          )}
         </View>
       )}
 
-      {display.method === "card" && (
+      {/* Single method info */}
+      {!isSplit && (
         <View style={styles.methodContent}>
-          {display.qr_code_base64 && (
-            <View style={[styles.qrCard, { backgroundColor: colors.backgroundElement }]}>
-              <View style={styles.qrWrapper}>
-                <Image
-                  source={{ uri: `data:image/png;base64,${display.qr_code_base64}` }}
-                  style={styles.qrCode}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={[styles.qrLabel, { color: colors.textSecondary }]}>
-                Scan to pay
+          {display.method === "cash" && (
+            <View style={[styles.methodInfoCard, { backgroundColor: colors.backgroundElement }]}>
+              <Lucide name="banknote" size={32} color={colors.buttonPrimary} />
+              <Text style={[styles.methodInfoTitle, { color: colors.text }]}>
+                Cash Payment
+              </Text>
+              <Text style={[styles.methodInfoSubtitle, { color: colors.textSecondary }]}>
+                Collect cash from the customer, then confirm below.
               </Text>
             </View>
           )}
-          <Button
-            fullWidth
-            leftIcon={(color) => <Lucide name="copy" size={18} color={color} />}
-            onPress={handlePayNow}
-            title="Copy Payment Link"
-          />
+
+          {display.method === "transfer" && (
+            <View style={[styles.methodInfoCard, { backgroundColor: colors.backgroundElement }]}>
+              <Lucide name="building-2" size={32} color={colors.buttonPrimary} />
+              <Text style={[styles.methodInfoTitle, { color: colors.text }]}>
+                Bank Transfer
+              </Text>
+              <Text style={[styles.methodInfoSubtitle, { color: colors.textSecondary }]}>
+                Customer transfers to your account. Confirm when received.
+              </Text>
+            </View>
+          )}
+
+          {display.method === "card" && (
+            <View style={[styles.methodInfoCard, { backgroundColor: colors.backgroundElement }]}>
+              <Lucide name="credit-card" size={32} color={colors.buttonPrimary} />
+              <Text style={[styles.methodInfoTitle, { color: colors.text }]}>
+                Card Payment
+              </Text>
+              <Text style={[styles.methodInfoSubtitle, { color: colors.textSecondary }]}>
+                Customer paid by card. Confirm when received.
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
-      {display.method === "transfer" && (
-        <View style={styles.methodContent}>
-          <View style={styles.detailsSection}>
-            {display.account_number && (
-              <View style={[styles.detailCard, { backgroundColor: colors.backgroundElement }]}>
-                <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                  Account number
-                </Text>
-                <View style={styles.detailRow}>
-                  <Text style={[styles.detailValue, { color: colors.text }]}>
-                    {display.account_number}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleCopy(display.account_number!)}
-                    style={styles.copyBtn}
-                  >
-                    <Lucide
-                      name={copied ? "check" : "copy"}
-                      size={20}
-                      color={copied ? "#10b981" : colors.buttonPrimary}
-                    />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {display.bank_name && (
-              <View style={[styles.detailCard, { backgroundColor: colors.backgroundElement }]}>
-                <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                  Bank
-                </Text>
-                <Text style={[styles.detailValue, { color: colors.text }]}>
-                  {display.bank_name}
-                </Text>
-              </View>
-            )}
-
-            {display.tx_ref && (
-              <View style={[styles.detailCard, { backgroundColor: colors.backgroundElement }]}>
-                <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                  Reference
-                </Text>
-                <View style={styles.detailRow}>
-                  <Text style={[styles.detailValue, { color: colors.text, flex: 1 }]}>
-                    {display.tx_ref}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleCopy(display.tx_ref!)}
-                    style={styles.copyBtn}
-                  >
-                    <Lucide
-                      name={copied ? "check" : "copy"}
-                      size={20}
-                      color={copied ? "#10b981" : colors.buttonPrimary}
-                    />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </View>
-          <Button
-            fullWidth
-            leftIcon={(color) => <Lucide name="copy" size={18} color={color} />}
-            onPress={handlePayNow}
-            title="Copy Account Number"
-          />
-        </View>
-      )}
-
-      {/* Polling indicator */}
-      <View style={styles.pollingRow}>
-        <ActivityIndicator size="small" color={colors.buttonPrimary} />
-        <Text style={[styles.pollingText, { color: colors.textSecondary }]}>
-          Waiting for payment...
-        </Text>
-      </View>
+      {/* Confirm button - always shows total amount - matches cart button */}
+      <Button
+        fullWidth
+        leftIcon={(color) => (
+          <Lucide name="check-circle" size={18} color={color} />
+        )}
+        loading={paying}
+        loadingTitle="Recording..."
+        onPress={handlePayNow}
+        title={isSplit
+          ? `Record Split: ${activeSymbol()}${display.amount.toLocaleString()} (Cash: ${activeSymbol()}${numCash.toLocaleString()}, Transfer: ${activeSymbol()}${numTransfer.toLocaleString()}, Card: ${activeSymbol()}${numCard.toLocaleString()})`
+          : `Confirm ${display.method.charAt(0).toUpperCase() + display.method.slice(1)}: ${activeSymbol()}${display.amount.toLocaleString()}`}
+      />
     </AppBottomSheet>
   );
 }
@@ -451,59 +441,58 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-  qrCard: {
+  splitBox: {
     borderRadius: 16,
-    padding: 20,
+    padding: 16,
+    marginBottom: 16,
+  },
+  splitHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: 12,
   },
-  qrWrapper: {
-    width: 200,
-    height: 200,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 10,
-  },
-  qrCode: {
-    width: 180,
-    height: 180,
-  },
-  qrLabel: {
-    marginTop: 12,
-    fontSize: 14,
-  },
-  detailsSection: {
-    gap: 10,
-  },
-  detailCard: {
-    borderRadius: 12,
-    padding: 14,
-  },
-  detailLabel: {
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  detailValue: {
+  splitBoxTitle: {
     fontSize: 16,
     fontWeight: "600",
   },
-  detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  fiftyFiftyBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: "#2f7df615",
   },
-  copyBtn: {
-    padding: 8,
+  fiftyFiftyText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#2f7df6",
   },
-  pollingRow: {
+  splitInputGroup: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
   },
-  pollingText: {
-    fontSize: 14,
+  inputLabel: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  textInput: {
+    height: 44,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  splitBreakdownRow: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#e0e0e0",
+  },
+  breakdownText: {
+    fontSize: 13,
+  },
+  warningText: {
+    marginTop: 8,
+    fontSize: 12,
   },
 });

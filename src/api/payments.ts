@@ -77,6 +77,29 @@ export const recordTransferPayment = async (
   return res.data?.data!;
 };
 
+// ── Card Payment (manual, recorded like cash/transfer) ────────────────────────
+
+export const recordCardPayment = async (
+  saleId: string,
+  amount: number,
+  customerEmail: string = "",
+): Promise<SplitPaymentResult> => {
+  const res = await apiClient.post<{ data: SplitPaymentResult }>(
+    `${URL}/split`,
+    {
+      sale_id: saleId,
+      splits: { card: amount },
+      customer_email: customerEmail,
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error(getErrorMessage(res));
+  }
+
+  return res.data?.data!;
+};
+
 // ── Split Payment ──────────────────────────────────────────────────────────
 
 export const suggestSplit = async (
