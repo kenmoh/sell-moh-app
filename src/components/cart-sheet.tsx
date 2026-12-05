@@ -1323,6 +1323,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         Alert.alert("Invalid Split", "Split amounts cannot be negative");
         return;
       }
+      // Validate against client total first
       if (Math.abs(cashAmount + transferAmount + cardAmount - finalTotal) > 0.01) {
         Alert.alert(
           "Invalid Split",
@@ -1348,17 +1349,34 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         payment_method: resolvedMethod === "split" ? "transfer" : resolvedMethod,
       });
 
+      // For split payments, server total may differ from client due to tax calc.
+      // If so, proportionally adjust split amounts to match server total.
+      let adjustedCash = cashAmount;
+      let adjustedTransfer = transferAmount;
+      let adjustedCard = cardAmount;
+
       if (resolvedMethod === "split") {
-        if (Math.abs(cashAmount + transferAmount + cardAmount - checkout.total) > 0.01) {
-          Alert.alert(
-            "Amount Mismatch",
-            `Cash, transfer and card must add up to ${activeSymbol()}${checkout.total.toLocaleString()}`,
-          );
-          return;
+        const clientSplitTotal = cashAmount + transferAmount + cardAmount;
+        if (Math.abs(clientSplitTotal - checkout.total) > 0.01) {
+          // Proportionally scale each amount to match server total
+          const scale = checkout.total / clientSplitTotal;
+          adjustedCash = Math.round(cashAmount * scale * 100) / 100;
+          adjustedTransfer = Math.round(transferAmount * scale * 100) / 100;
+          adjustedCard = Math.round(cardAmount * scale * 100) / 100;
+
+          // Fix rounding drift: add remainder to cash
+          const adjustedSum = adjustedCash + adjustedTransfer + adjustedCard;
+          const drift = Math.round((checkout.total - adjustedSum) * 100) / 100;
+          if (Math.abs(drift) > 0.01) {
+            adjustedCash = Math.round((adjustedCash + drift) * 100) / 100;
+          }
         }
+      }
+
+      if (resolvedMethod === "split") {
         await recordSplitPayment({
           sale_id: checkout.sale_id,
-          splits: { cash: cashAmount, transfer: transferAmount, card: cardAmount },
+          splits: { cash: adjustedCash, transfer: adjustedTransfer, card: adjustedCard },
           customer_email: user?.email ?? "",
         });
       } else if (resolvedMethod === "cash") {
