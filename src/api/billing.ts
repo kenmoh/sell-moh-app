@@ -8,6 +8,15 @@ const fail = (res: any, fallback: string): never => {
   throw new Error(detail && detail !== "An unknown error occurred" ? detail : fallback);
 };
 
+/**
+ * Tenant billing endpoints return raw models/lists, while payment-link and
+ * upgrade endpoints wrap their payload in `{ message, data }`. Accept both.
+ */
+const unwrap = <T>(body: any): T =>
+  (body && typeof body === "object" && !Array.isArray(body) && "data" in body
+    ? body.data
+    : body) as T;
+
 export interface Plan {
   id: string;
   name: string;
@@ -129,57 +138,55 @@ const URL = "/billing";
 const PRICING_URL = "/pricing";
 
 export async function fetchSubscription() {
-  const res = await apiClient.get<{ data: MerchantSubscription }>(
-    `${URL}/subscription`,
-  );
+  const res = await apiClient.get<MerchantSubscription>(`${URL}/subscription`);
   if (!res.ok) throw new Error("Failed to load subscription");
-  return res.data?.data!;
+  return unwrap<MerchantSubscription>(res.data);
 }
 
 export async function changePlan(data: PlanChangeRequest) {
-  const res = await apiClient.post<{ data: MerchantSubscription }>(
+  const res = await apiClient.post<MerchantSubscription>(
     `${URL}/subscription/plan`,
     data,
   );
   if (!res.ok) fail(res, "Failed to change plan");
-  return res.data?.data!;
+  return unwrap<MerchantSubscription>(res.data);
 }
 
 export async function fetchPublicPlans() {
-  const res = await apiClient.get<{ data: Plan[] }>(`${PRICING_URL}/plans`);
+  const res = await apiClient.get<Plan[]>(`${PRICING_URL}/plans`);
   if (!res.ok) throw new Error("Failed to load plans");
-  return res.data?.data!;
+  return unwrap<Plan[]>(res.data) ?? [];
 }
 
 export async function fetchInvoices() {
-  const res = await apiClient.get<{ data: BillingInvoice[] }>(
-    `${URL}/invoices`,
-  );
+  const res = await apiClient.get<BillingInvoice[]>(`${URL}/invoices`);
   if (!res.ok) throw new Error("Failed to load invoices");
-  return res.data?.data!;
+  return unwrap<BillingInvoice[]>(res.data) ?? [];
 }
 
-export async function fetchWallet() {
-  const res = await apiClient.get<{ data: TenantWallet }>(`${URL}/wallet`);
+/** Returns null when the tenant has no wallet yet (the backend answers 404). */
+export async function fetchWallet(): Promise<TenantWallet | null> {
+  const res = await apiClient.get<TenantWallet>(`${URL}/wallet`);
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error("Failed to load wallet");
-  return res.data?.data!;
+  return unwrap<TenantWallet>(res.data) ?? null;
 }
 
 export async function fetchWalletTransactions() {
-  const res = await apiClient.get<{ data: WalletTransaction[] }>(
+  const res = await apiClient.get<WalletTransaction[]>(
     `${URL}/wallet/transactions`,
   );
   if (!res.ok) throw new Error("Failed to load wallet transactions");
-  return res.data?.data!;
+  return unwrap<WalletTransaction[]>(res.data) ?? [];
 }
 
 export async function fundWallet(data: WalletFundRequest) {
-  const res = await apiClient.post<{ data: WalletTransaction }>(
+  const res = await apiClient.post<WalletTransaction>(
     `${URL}/wallet/fund`,
     data,
   );
   if (!res.ok) throw new Error("Failed to fund wallet");
-  return res.data?.data!;
+  return unwrap<WalletTransaction>(res.data);
 }
 
 export async function createWalletFundingLink(data: WalletFundLinkRequest) {
@@ -192,11 +199,11 @@ export async function createWalletFundingLink(data: WalletFundLinkRequest) {
 }
 
 export async function fetchBillableTransactions() {
-  const res = await apiClient.get<{ data: BillableTransaction[] }>(
+  const res = await apiClient.get<BillableTransaction[]>(
     `${URL}/billable-transactions`,
   );
   if (!res.ok) throw new Error("Failed to load billable transactions");
-  return res.data?.data!;
+  return unwrap<BillableTransaction[]>(res.data) ?? [];
 }
 
 export async function createBillingSettleLink() {
@@ -227,9 +234,9 @@ export interface PlanLimits {
 }
 
 export async function fetchPlanLimits(): Promise<PlanLimits> {
-  const res = await apiClient.get<{ data: PlanLimits }>(`${URL}/limits`);
+  const res = await apiClient.get<PlanLimits>(`${URL}/limits`);
   if (!res.ok) throw new Error("Failed to load plan limits");
-  return res.data?.data!;
+  return unwrap<PlanLimits>(res.data);
 }
 
 export interface FeeTier {
@@ -243,18 +250,18 @@ export interface FeeTier {
 }
 
 export async function fetchFeeTiers(): Promise<FeeTier[]> {
-  const res = await apiClient.get<{ data: FeeTier[] }>(`${PRICING_URL}/fee-tiers`);
+  const res = await apiClient.get<FeeTier[]>(`${PRICING_URL}/fee-tiers`);
   if (!res.ok) throw new Error("Failed to load fee tiers");
-  return res.data?.data!;
+  return unwrap<FeeTier[]>(res.data) ?? [];
 }
 
 export async function setAutoDebit(enabled: boolean): Promise<MerchantSubscription> {
-  const res = await apiClient.patch<{ data: MerchantSubscription }>(
+  const res = await apiClient.patch<MerchantSubscription>(
     `${URL}/subscription/auto-debit`,
     { auto_debit_enabled: enabled },
   );
   if (!res.ok) throw new Error("Failed to update auto debit");
-  return res.data?.data!;
+  return unwrap<MerchantSubscription>(res.data);
 }
 
 export interface UpgradeQuote {
@@ -274,7 +281,7 @@ export interface UpgradeQuote {
 
 export interface UpgradeResult {
   status: "completed" | "pending" | "scheduled";
-  amount: number;
+  amount?: number;
   link?: string;
   intent_id?: string;
 }

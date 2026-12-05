@@ -4,6 +4,7 @@ import { fetchTaxTypes } from "@/api/taxes";
 import AppBottomSheet from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
 import DocumentItemPicker from "@/components/document-item-picker";
+import { OTHERS_ITEM_VALUE } from "@/components/document-item-picker.types";
 import Pill from "@/components/pill";
 import PillRow from "@/components/pill-row";
 import AppTextInput from "@/components/text-input";
@@ -18,6 +19,7 @@ import {
 } from "@/types/document-types";
 import type { ProductResponse } from "@/types/product";
 import DateTimePicker from "@expo/ui/community/datetime-picker";
+import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -70,11 +72,14 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [dueDate, setDueDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [notes, setNotes] = useState("");
+  const [terms, setTerms] = useState("");
+  const [showBankDetails, setShowBankDetails] = useState(false);
   const [items, setItems] = useState<DocumentItemLine[]>([emptyItem()]);
   const [isCreating, setIsCreating] = useState(false);
   const { data: taxTypes = [] } = useQuery({
@@ -131,11 +136,14 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
     setCustomer(null);
     setCustomerSearch("");
     setCustomerName("");
+    setCustomerEmail("");
     setCustomerPhone("");
     setCustomerAddress("");
     setDueDate(null);
     setShowDatePicker(false);
     setNotes("");
+    setTerms("");
+    setShowBankDetails(false);
     setItems([emptyItem()]);
   };
 
@@ -148,12 +156,20 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
         doc_type: docType,
         customer_id: customer?.id,
         customer_name: customerName || undefined,
+        customer_email: customerEmail || undefined,
         customer_phone: customerPhone || undefined,
         customer_address: customerAddress || undefined,
         due_date: dueDate ? formatDateForApi(dueDate) : undefined,
         notes: notes || undefined,
+        terms: terms || undefined,
+        show_bank_details: showBankDetails,
         store_id: isOwner ? (storeId ?? resolvedStoreId) : undefined,
-        items: items.filter((i) => i.description.trim() !== ""),
+        items: items
+          .filter((i) => i.description.trim() !== "")
+          .map((i) => ({
+            ...i,
+            product_id: i.product_id === OTHERS_ITEM_VALUE ? undefined : i.product_id,
+          })),
       });
       onVisibleChange(false);
       reset();
@@ -285,6 +301,7 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
                         onPress={() => {
                           setCustomer(c);
                           setCustomerName(c.name);
+                          setCustomerEmail(c.email ?? "");
                           setCustomerPhone(c.phone ?? "");
                           setCustomerAddress(c.address ?? "");
                           setCustomerSearch("");
@@ -403,19 +420,33 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
               <DocumentItemPicker
                 selectedProductId={item.product_id}
                 selectedLabel={
-                  item.product_id
-                    ? (products.find((product) => product.id === item.product_id)
-                        ?.name ?? item.description)
-                    : item.description || "Select item"
+                  item.product_id === OTHERS_ITEM_VALUE
+                    ? item.description || "Others"
+                    : item.product_id
+                      ? (products.find((product) => product.id === item.product_id)
+                          ?.name ?? item.description)
+                      : item.description || "Select item"
                 }
                 products={products}
                 colors={colors}
                 colorScheme={scheme}
                 onSelect={(productId) => {
+                  if (productId === OTHERS_ITEM_VALUE) {
+                    updateItem(index, { product_id: OTHERS_ITEM_VALUE, description: "" });
+                    return;
+                  }
                   const product = products.find((p) => p.id === productId);
                   if (product) pickItem(index, product);
                 }}
               />
+              {item.product_id === OTHERS_ITEM_VALUE && (
+                <AppTextInput
+                  placeholder="Enter item name"
+                  value={item.description}
+                  onChangeText={(v) => updateItem(index, { description: v })}
+                  autoCapitalize="words"
+                />
+              )}
               <View style={styles.itemMeta}>
                 <View style={styles.itemField}>
                   <Text
@@ -565,6 +596,37 @@ const AddDocumentSheet = ({ visible, onVisibleChange, onCreate }: Props) => {
             leftIcon="sticky-note"
             autoCapitalize="sentences"
           />
+          {docType !== "receipt" && (
+            <AppTextInput
+              placeholder="Terms (optional)"
+              value={terms}
+              onChangeText={setTerms}
+              multiline
+              autoCapitalize="sentences"
+            />
+          )}
+          <View style={styles.settingRow}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIcon, { backgroundColor: "#3b82f615" }]}>
+                <Lucide name="banknote" size={18} color="#3b82f6" />
+              </View>
+              <View>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>
+                  Show bank details
+                </Text>
+                <Text style={[styles.settingHint, { color: colors.textSecondary }]}>
+                  Prints the business settlement account on the document
+                </Text>
+              </View>
+            </View>
+            <Host matchContents>
+              <Switch
+                value={showBankDetails}
+                onValueChange={setShowBankDetails}
+                disabled={isCreating}
+              />
+            </Host>
+          </View>
         </View>
       </ScrollView>
 
@@ -728,4 +790,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
+  settingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 4,
+  },
+  settingLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  settingLabel: { fontSize: 12, fontWeight: "600" },
+  settingHint: { fontSize: 10, marginTop: 2 },
 });

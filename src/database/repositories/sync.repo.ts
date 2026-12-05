@@ -64,6 +64,16 @@ export class SyncQueueRepository {
     );
   }
 
+  async resetSyncingToPending(clientIds: string[]): Promise<void> {
+    const db = await getDb();
+    if (clientIds.length === 0) return;
+    const placeholders = clientIds.map(() => '?').join(',');
+    await db.runAsync(
+      `UPDATE sync_queue SET status = 'pending' WHERE client_id IN (${placeholders}) AND status = 'syncing'`,
+      clientIds
+    );
+  }
+
   async getPendingCount(): Promise<number> {
     const db = await getDb();
     const row = await db.getFirstAsync<{ c: number }>(

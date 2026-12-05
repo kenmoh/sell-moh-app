@@ -149,11 +149,11 @@ const More = () => {
           onPress={() => router.push("/(tabs)/(more)/tax-settings")}
         />
 
-        <LinkItem
+        {/* <LinkItem
           label="Settlements"
           leadingIcon={"landmark"}
           onPress={() => router.push("/(tabs)/(more)/settlement")}
-        />
+        /> */}
         <LinkItem
           label="Billing"
           leadingIcon={"credit-card"}

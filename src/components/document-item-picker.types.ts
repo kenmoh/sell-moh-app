@@ -11,6 +11,8 @@ export type DocumentItemPickerProps = {
   onSelect: (productId: string) => void;
 };
 
+export const OTHERS_ITEM_VALUE = "others";
+
 export const getDocumentItemPickerOptions = ({
   selectedProductId,
   selectedLabel,
@@ -23,4 +25,7 @@ export const getDocumentItemPickerOptions = ({
   ...products
     .filter((product) => product.id !== selectedProductId)
     .map((product) => ({ label: product.name, value: product.id })),
+  ...(selectedProductId === OTHERS_ITEM_VALUE
+    ? []
+    : [{ label: "Others", value: OTHERS_ITEM_VALUE }]),
 ];

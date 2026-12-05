@@ -3,9 +3,9 @@ export interface Tip {
   sale_id: string;
   sale_number: string;
   sale_item_id: string;
-  product_name: string;
+  product_name: string | null;
   cashier_id: string;
-  cashier_name: string;
+  cashier_name: string | null;
   store_id: string;
   extra: number;
   qty: number;
@@ -19,7 +19,7 @@ export interface Tip {
 
 export interface TipsSummary {
   cashier_id: string;
-  cashier_name: string;
+  cashier_name: string | null;
   unsettled_amount: number;
   unsettled_count: number;
   settled_amount: number;
@@ -29,7 +29,7 @@ export interface TipsSummary {
 
 export interface CashierTipSummary {
   cashier_id: string;
-  cashier_name: string;
+  cashier_name: string | null;
   unsettled_amount: number;
   unsettled_count: number;
 }
@@ -41,12 +41,22 @@ export interface SettleTipsRequest {
   note?: string;
 }
 
-export interface SettlementTip extends Tip {}
+/** Tip line returned by the settlement detail endpoint. */
+export interface SettlementTip {
+  id: string;
+  sale_id: string;
+  sale_number: string;
+  sale_item_id: string;
+  product_name: string | null;
+  amount: number;
+  earned_at: string | null;
+}
 
 export interface Settlement {
   id: string;
   cashier_id: string;
-  cashier_name: string;
+  /** Only present on locally-enriched rows; the list endpoint omits names. */
+  cashier_name?: string | null;
   period_start: string | null;
   period_end: string | null;
   note: string | null;
@@ -55,7 +65,7 @@ export interface Settlement {
   status: string;
   paid_by: string | null;
   paid_at: string | null;
-  tips: SettlementTip[];
+  tips?: SettlementTip[];
 }
 
 export interface ListTipsParams {

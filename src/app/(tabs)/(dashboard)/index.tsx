@@ -156,7 +156,7 @@ const Dashboard = () => {
   const loadWallet = async () => {
     try {
       const w = await fetchWallet();
-      setWalletBalance(w.balance);
+      setWalletBalance(w?.balance ?? 0);
     } catch {
       setWalletBalance(0);
     } finally {

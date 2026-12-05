@@ -42,6 +42,12 @@ const OrganizationScreen = () => {
     name?: string;
     phone?: string;
     address?: string;
+    email?: string;
+    currency?: string;
+    business_description?: string;
+    account_number?: string;
+    account_name?: string;
+    bank_name?: string;
     allow_price_override?: boolean;
   }>({});
 
@@ -61,18 +67,36 @@ const OrganizationScreen = () => {
   const name = draft.name ?? business?.name ?? "";
   const phone = draft.phone ?? business?.phone ?? "";
   const address = draft.address ?? business?.address ?? "";
+  const email = draft.email ?? business?.email ?? "";
+  const currency = draft.currency ?? business?.currency ?? "";
+  const businessDescription = draft.business_description ?? business?.business_description ?? "";
+  const accountNumber = draft.account_number ?? business?.account_number ?? "";
+  const accountName = draft.account_name ?? business?.account_name ?? "";
+  const bankName = draft.bank_name ?? business?.bank_name ?? "";
   const allowOverride =
     draft.allow_price_override ?? business?.allow_price_override ?? false;
 
   const trimmedName = name.trim();
   const trimmedPhone = phone.trim();
   const trimmedAddress = address.trim();
+  const trimmedEmail = email.trim();
+  const trimmedCurrency = currency.trim();
+  const trimmedBusinessDescription = businessDescription.trim();
+  const trimmedAccountNumber = accountNumber.trim();
+  const trimmedAccountName = accountName.trim();
+  const trimmedBankName = bankName.trim();
   const nameInvalid = trimmedName.length < 2;
   const hasChanges =
     !!business &&
     (trimmedName !== (business.name ?? "") ||
       trimmedPhone !== (business.phone ?? "") ||
       trimmedAddress !== (business.address ?? "") ||
+      trimmedEmail !== (business.email ?? "") ||
+      trimmedCurrency !== (business.currency ?? "") ||
+      trimmedBusinessDescription !== (business?.business_description ?? "") ||
+      trimmedAccountNumber !== (business?.account_number ?? "") ||
+      trimmedAccountName !== (business?.account_name ?? "") ||
+      trimmedBankName !== (business?.bank_name ?? "") ||
       allowOverride !== (business?.allow_price_override ?? false));
   const canSave = canManage && hasChanges && !nameInvalid;
 
@@ -82,6 +106,12 @@ const OrganizationScreen = () => {
         name: trimmedName,
         phone: trimmedPhone,
         address: trimmedAddress,
+        email: trimmedEmail || undefined,
+        currency: trimmedCurrency || undefined,
+        business_description: trimmedBusinessDescription || undefined,
+        account_number: trimmedAccountNumber || undefined,
+        account_name: trimmedAccountName || undefined,
+        bank_name: trimmedBankName || undefined,
         allow_price_override: isOwner ? allowOverride : undefined,
       }),
     onSuccess: (updated) => {
@@ -262,6 +292,17 @@ const OrganizationScreen = () => {
                   }
                 />
                 <AppTextInput
+                  label="Contact email"
+                  leftIcon="mail"
+                  value={email}
+                  onChangeText={(value) =>
+                    setDraft((prev) => ({ ...prev, email: value }))
+                  }
+                  editable={canManage}
+                  keyboardType="email-address"
+                  placeholder="Business email"
+                />
+                <AppTextInput
                   label="Phone"
                   leftIcon="phone"
                   value={phone}
@@ -273,16 +314,78 @@ const OrganizationScreen = () => {
                   placeholder="Business phone number"
                 />
                 <AppTextInput
-                  label="Address"
+                  label="Currency"
+                  leftIcon="dollar-sign"
+                  value={currency}
+                  onChangeText={(value) =>
+                    setDraft((prev) => ({ ...prev, currency: value }))
+                  }
+                  editable={canManage}
+                  placeholder="NGN"
+                  maxLength={3}
+                />
+                <AppTextInput
+                  label="Business address"
                   value={address}
                   onChangeText={(value) =>
                     setDraft((prev) => ({ ...prev, address: value }))
                   }
                   editable={canManage}
                   multiline
-                  placeholder="Business address"
+                  placeholder="Street, city, state"
+                />
+                <AppTextInput
+                  label="Business description"
+                  value={businessDescription}
+                  onChangeText={(value) =>
+                    setDraft((prev) => ({ ...prev, business_description: value }))
+                  }
+                  editable={canManage}
+                  multiline
+                  placeholder="Short description of your business"
                 />
               </View>
+
+              {isOwner && (
+                <View style={styles.fieldStack}>
+                  <Text
+                    style={[styles.sectionLabel, { color: colors.textSecondary }]}
+                  >
+                    BANK DETAILS
+                  </Text>
+                  <AppTextInput
+                    label="Account name"
+                    leftIcon="user"
+                    value={accountName}
+                    onChangeText={(value) =>
+                      setDraft((prev) => ({ ...prev, account_name: value }))
+                    }
+                    editable={canManage}
+                    placeholder="Name on the bank account"
+                  />
+                  <AppTextInput
+                    label="Account number"
+                    leftIcon="credit-card"
+                    value={accountNumber}
+                    onChangeText={(value) =>
+                      setDraft((prev) => ({ ...prev, account_number: value }))
+                    }
+                    editable={canManage}
+                    keyboardType="number-pad"
+                    placeholder="10-digit account number"
+                  />
+                  <AppTextInput
+                    label="Bank name"
+                    leftIcon="building"
+                    value={bankName}
+                    onChangeText={(value) =>
+                      setDraft((prev) => ({ ...prev, bank_name: value }))
+                    }
+                    editable={canManage}
+                    placeholder="e.g. Wema Bank"
+                  />
+                </View>
+              )}
 
               {isOwner && (
                 <View style={styles.fieldStack}>

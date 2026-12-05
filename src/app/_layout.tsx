@@ -1,6 +1,6 @@
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { CurrencyProvider } from "@/lib/currency-context";
-import { SyncStatusBar } from "@/components/SyncStatusBar";
+// import { SyncStatusBar } from "@/components/SyncStatusBar";
 import { ToastContainer } from "@/components/toast-container";
 import { SessionProvider, useSession } from "@/lib/ctx";
 import { OnboardingProvider, useOnboarding } from "@/lib/onboarding-context";
@@ -13,7 +13,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { useColorScheme } from "@/hooks/use-color-scheme.web";
-import { useSync } from "@/hooks/useSyncStatus";
+// import { useSync } from "@/hooks/useSyncStatus";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -52,7 +52,7 @@ function RootNavigator() {
   const dark = useColorScheme() === "dark";
   const { session } = useSession();
   const { seen } = useOnboarding();
-  const { doInitialSync } = useSync();
+  // const { doInitialSync } = useSync();
 
   // useEffect(() => {
   //   void NavigationBar.setButtonStyleAsync(dark ? "light" : "dark");
@@ -61,14 +61,14 @@ function RootNavigator() {
   useEffect(() => {
     if (session) {
       registerForPushNotifications();
-      // Run initial sync when the user logs in
-      doInitialSync();
+      // Offline sync is temporarily paused.
+      // doInitialSync();
     }
-  }, [session, doInitialSync]);
+  }, [session]);
 
   return (
     <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
-      <SyncStatusBar />
+      {/* <SyncStatusBar /> */}
       <AnimatedSplashOverlay />
       <ToastContainer />
       {/* <View style={{ flex: 1, backgroundColor: dark ? "#1c1d22" : "#fff" }}> */}

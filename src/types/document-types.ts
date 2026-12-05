@@ -30,6 +30,7 @@ export interface DocumentCreateRequest {
   due_date?: string;
   notes?: string;
   terms?: string;
+  show_bank_details?: boolean;
 
   // Optional linking
   linked_sale_id?: string;

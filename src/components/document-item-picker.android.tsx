@@ -15,6 +15,7 @@ import {
 } from "@expo/ui/jetpack-compose/modifiers";
 import { useEffect, useState } from "react";
 import type { DocumentItemPickerProps } from "./document-item-picker.types";
+import { OTHERS_ITEM_VALUE } from "./document-item-picker.types";
 
 export default function DocumentItemPicker({
   selectedLabel,
@@ -81,6 +82,17 @@ export default function DocumentItemPicker({
               </DropdownMenuItem.Text>
             </DropdownMenuItem>
           ))}
+          <DropdownMenuItem
+            key="others"
+            onClick={() => {
+              onSelect(OTHERS_ITEM_VALUE);
+              setExpanded(false);
+            }}
+          >
+            <DropdownMenuItem.Text>
+              <Text>Others</Text>
+            </DropdownMenuItem.Text>
+          </DropdownMenuItem>
           {products.length === 0 && (
             <DropdownMenuItem enabled={false}>
               <DropdownMenuItem.Text>

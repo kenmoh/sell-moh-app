@@ -1,7 +1,6 @@
 import { apiClient } from "./client";
 import { getErrorMessage } from "./auth";
 import type {
-  CashierTipSummary,
   ListTipsParams,
   Settlement,
   SettleTipsRequest,
@@ -39,19 +38,30 @@ export const listTips = async (
   };
 };
 
+/**
+ * The backend returns a list of per-cashier summary rows. Keep this tolerant
+ * of a single-object response too, so older API builds still work.
+ */
 export const fetchTipsSummary = async (
-  cashier_id: string,
-): Promise<TipsSummary> => {
-  const query = new URLSearchParams({ cashier_id });
-  const res = await apiClient.get<{ data: TipsSummary }>(
-    `${URL}/summary?${query.toString()}`,
+  cashierId?: string,
+): Promise<TipsSummary[]> => {
+  const query = new URLSearchParams();
+  if (cashierId) query.append("cashier_id", cashierId);
+  const res = await apiClient.get<{ data: TipsSummary[] | TipsSummary }>(
+    `${URL}/summary${query.toString() ? `?${query.toString()}` : ""}`,
   );
   if (!res.ok) throw new Error(getErrorMessage(res));
-  return res.data?.data!;
+  const payload = res.data?.data;
+  if (!payload) return [];
+  return Array.isArray(payload) ? payload : [payload];
 };
 
+/** Settlement history (paginated by the backend; first 100 are enough here). */
 export const listSettlements = async (): Promise<Settlement[]> => {
-  const res = await apiClient.get<{ data: Settlement[] }>(`${URL}/settlements`);
+  const query = new URLSearchParams({ page_size: "100" });
+  const res = await apiClient.get<{ data: Settlement[] }>(
+    `${URL}/settlements?${query.toString()}`,
+  );
   if (!res.ok) throw new Error(getErrorMessage(res));
   return res.data?.data ?? [];
 };

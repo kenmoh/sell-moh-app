@@ -10,13 +10,14 @@ import {
   fetchUpgradeQuote,
   fetchWallet,
   fetchWalletTransactions,
-  formatCurrency,
   payUpgrade,
   setAutoDebit,
   type BillingInvoice,
 } from "@/api/billing";
+import { Button } from "@/components/button";
 import { useToast } from "@/hooks/use-toast";
 import { Host, Switch } from "@expo/ui";
+import { formatMoney } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-context";
 import { Colors } from "@/constants/theme";
 import { Lucide } from "@react-native-vector-icons/lucide";
@@ -24,7 +25,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import {
   ActivityIndicator,
-  FlatList,
   Linking,
   Pressable,
   ScrollView,
@@ -37,14 +37,29 @@ import {
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+function fmtDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-NG", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 const BillingScreen = () => {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const colors = Colors[isDark ? "dark" : "light"];
+  const { currency } = useCurrency();
+  const fmt = (amount: number | null | undefined | string) =>
+    formatMoney(amount, currency, { decimals: 2 });
 
   const {
     data: subscription,
+    isPending: subPending,
     isError: subError,
   } = useQuery({
     queryKey: ["billing-subscription"],
@@ -90,7 +105,6 @@ const BillingScreen = () => {
 
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { currency } = useCurrency();
 
   const { data: feeTiers } = useQuery({
     queryKey: ["pricing-fee-tiers"],
@@ -102,15 +116,19 @@ const BillingScreen = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
       void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
+      toast.success("Plan change scheduled", "Takes effect next billing period");
     },
+    onError: (error: any) =>
+      toast.error("Couldn't change plan", error?.message),
   });
 
   const fundMutation = useMutation({
     mutationFn: (amount: number) => createWalletFundingLink({ amount }),
     onSuccess: (result) => {
-      // Open Flutterwave checkout link
       void Linking.openURL(result.link);
     },
+    onError: (error: any) =>
+      toast.error("Couldn't start funding", error?.message),
   });
 
   const linkMutation = useMutation({
@@ -119,6 +137,8 @@ const BillingScreen = () => {
       void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
       void Linking.openURL(result.link);
     },
+    onError: (error: any) =>
+      toast.error("Couldn't create payment link", error?.message),
   });
 
   const autoDebitMutation = useMutation({
@@ -151,7 +171,7 @@ const BillingScreen = () => {
         void Linking.openURL(result.link);
         toast.info("Payment opened", "Your plan activates once payment is confirmed");
       } else if (result.status === "completed") {
-        toast.success("Plan upgraded", `Paid ${formatCurrency(result.amount, currency)}`);
+        toast.success("Plan upgraded", `Paid ${fmt(result.amount)}`);
       } else {
         toast.success("Plan change scheduled", "Takes effect next billing period");
       }
@@ -195,15 +215,33 @@ const BillingScreen = () => {
     []
   );
 
-  if (
-    subError ||
-    invError ||
-    walletError ||
-    txnsError ||
-    billablesError
-  ) {
+  const retry = () => {
+    void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+    void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
+    void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+    void queryClient.invalidateQueries({ queryKey: ["billing-wallet-transactions"] });
+    void queryClient.invalidateQueries({ queryKey: ["billing-billable-transactions"] });
+  };
+
+  if (subError || invError || walletError || txnsError || billablesError) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ title: "Billing", headerShown: true }} />
+        <Text style={[styles.stateTitle, { color: colors.text }]}>
+          Couldn&apos;t load billing
+        </Text>
+        <Text style={[styles.stateText, { color: colors.textSecondary }]}>
+          Check your connection and try again.
+        </Text>
+        <Button title="Retry" size="sm" onPress={retry} />
+      </View>
+    );
+  }
+
+  if (subPending) {
+    return (
+      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ title: "Billing", headerShown: true }} />
         <ActivityIndicator size="large" color={colors.buttonPrimary} />
       </View>
     );
@@ -211,15 +249,22 @@ const BillingScreen = () => {
 
   if (!sub) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.buttonPrimary} />
+      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ title: "Billing", headerShown: true }} />
+        <Text style={[styles.stateTitle, { color: colors.text }]}>
+          No subscription found
+        </Text>
+        <Text style={[styles.stateText, { color: colors.textSecondary }]}>
+          We couldn&apos;t load your billing subscription.
+        </Text>
+        <Button title="Retry" size="sm" onPress={retry} />
       </View>
     );
   }
 
   const unpaidTotal = invList
     .filter((i: BillingInvoice) => i.status !== "paid")
-    .reduce((sum: number, i: BillingInvoice) => sum + i.amount_due, 0);
+    .reduce((sum: number, i: BillingInvoice) => sum + (Number(i.amount_due) || 0), 0);
 
   return (
     <ScrollView
@@ -240,25 +285,21 @@ const BillingScreen = () => {
       <View style={styles.row}>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <Text style={styles.label}>Subscription</Text>
-          <Text style={styles.value}>{sub.status}</Text>
+          <Text style={[styles.value, { color: colors.text }]}>{sub.status}</Text>
           <Text style={styles.meta}>
             Plan:{" "}
             {publicPlans?.find((p) => p.id === sub?.plan_id)?.name ??
-              sub?.plan_id}
+              sub?.plan_id ??
+              "—"}
           </Text>
           <Text style={styles.meta}>
-            Next billing:{" "}
-            {new Date(sub.next_billing_date).toLocaleDateString("en-NG", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
+            Next billing: {fmtDate(sub.next_billing_date)}
           </Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Accrued debt: {formatCurrency(pendingBalance)}
+            Accrued debt: {fmt(pendingBalance)}
           </Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Debt cap: {formatCurrency(sub.debt_cap, currency)}
+            Debt cap: {fmt(sub.debt_cap)}
           </Text>
           <View style={[styles.linkRow, { marginTop: 8 }]}>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -266,7 +307,7 @@ const BillingScreen = () => {
             </Text>
             <Host matchContents>
               <Switch
-                value={sub.auto_debit_enabled}
+                value={sub.auto_debit_enabled ?? false}
                 onValueChange={(v) => autoDebitMutation.mutate(v)}
               />
             </Host>
@@ -275,13 +316,14 @@ const BillingScreen = () => {
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <Text style={styles.label}>Wallet Balance</Text>
-          <Text style={styles.valueBig}>
-            {formatCurrency(wallet?.balance ?? 0)}
+          <Text style={[styles.valueBig, { color: colors.text }]}>{fmt(wallet?.balance ?? 0)}</Text>
+          <Text style={styles.meta}>
+            {wallet ? (wallet.currency ?? currency) : "No wallet yet"}
           </Text>
-          <Text style={styles.meta}>{wallet?.currency ?? "NGN"}</Text>
           <TextInput
             style={[styles.input, { color: colors.text, marginTop: 8 }]}
             placeholder="Amount to fund"
+            placeholderTextColor={colors.textSecondary}
             keyboardType="numeric"
             value={fundAmount}
             onChangeText={setFundAmount}
@@ -300,7 +342,7 @@ const BillingScreen = () => {
           >
             <Lucide name="plus" size={14} color={colors.buttonPrimary} />
             <Text style={[styles.linkText, { color: colors.buttonPrimary }]}>
-              Fund Wallet
+              {fundMutation.isPending ? "Creating link…" : "Fund Wallet"}
             </Text>
           </Pressable>
           {canPay && (
@@ -310,7 +352,7 @@ const BillingScreen = () => {
             >
               <Lucide name="alert-circle" size={14} color="#DC2626" />
               <Text style={[styles.linkText, { color: "#DC2626" }]}>
-                Clear Debt
+                {linkMutation.isPending ? "Creating link…" : "Clear Debt"}
               </Text>
             </Pressable>
           )}
@@ -319,7 +361,7 @@ const BillingScreen = () => {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <Text style={styles.label}>Outstanding</Text>
           <Text style={[styles.valueBig, { color: "#DC2626" }]}>
-            {formatCurrency(unpaidTotal)}
+            {fmt(unpaidTotal)}
           </Text>
           <Text style={styles.meta}>
             {invList.filter((i) => i.status === "issued").length} unpaid
@@ -330,28 +372,72 @@ const BillingScreen = () => {
 
       {/* Plan Change / Upgrade */}
       <View style={[styles.section, { backgroundColor: colors.card }]}>
-        <Text style={styles.sectionTitle}>Change Plan</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Change Plan
+        </Text>
         <Text style={styles.sectionSub}>
           Upgrade now to activate immediately — pay from your wallet or with a
           card. Downgrades take effect at the next billing period.
         </Text>
-        <TextInput
-          style={[styles.input, { color: colors.text }]}
-          placeholder="Plan slug — e.g. basic, pro"
-          value={selectedPlan}
-          onChangeText={setSelectedPlan}
-        />
+
+        {publicPlans?.length ? (
+          <View style={styles.planList}>
+            {publicPlans.map((plan) => {
+              const active = selectedPlan === plan.slug;
+              return (
+                <Pressable
+                  key={plan.id}
+                  onPress={() => setSelectedPlan(plan.slug)}
+                  style={[
+                    styles.planRow,
+                    {
+                      borderColor: active
+                        ? colors.buttonPrimary
+                        : colors.backgroundElement,
+                      backgroundColor: active
+                        ? colors.backgroundElement
+                        : "transparent",
+                    },
+                  ]}
+                >
+                  <Text style={[styles.planName, { color: colors.text }]}>
+                    {plan.name}
+                  </Text>
+                  <Text style={[styles.planPrice, { color: colors.textSecondary }]}>
+                    {fmt(plan.monthly_price)}/mo
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <TextInput
+            style={[styles.input, { color: colors.text }]}
+            placeholder="Plan slug — e.g. basic, pro"
+            placeholderTextColor={colors.textSecondary}
+            value={selectedPlan}
+            onChangeText={setSelectedPlan}
+          />
+        )}
 
         {!!selectedPlan && (
           <>
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
               {(["monthly", "annual"] as const).map((interval) => (
                 <Pressable
                   key={interval}
                   onPress={() => setUpgradeInterval(interval)}
                   style={[
                     styles.intervalButton,
-                    upgradeInterval === interval && { backgroundColor: colors.buttonPrimary },
+                    {
+                      borderColor:
+                        upgradeInterval === interval
+                          ? colors.buttonPrimary
+                          : colors.backgroundElement,
+                    },
+                    upgradeInterval === interval && {
+                      backgroundColor: colors.buttonPrimary,
+                    },
                   ]}
                 >
                   <Text
@@ -372,10 +458,10 @@ const BillingScreen = () => {
                   <>
                     <View style={styles.breakdownRow}>
                       <Text style={styles.breakdownLabel}>
-                        12 months at {formatCurrency(upgradeQuote.base_price / 12)}/mo
+                        12 months at {fmt(upgradeQuote.base_price / 12)}/mo
                       </Text>
                       <Text style={styles.breakdownValue}>
-                        {formatCurrency(upgradeQuote.base_price)}
+                        {fmt(upgradeQuote.base_price)}
                       </Text>
                     </View>
                     {upgradeQuote.discount_amount > 0 && (
@@ -384,7 +470,7 @@ const BillingScreen = () => {
                           Annual discount ({upgradeQuote.discount_pct}%)
                         </Text>
                         <Text style={[styles.breakdownFee, { color: "#059669" }]}>
-                          −{formatCurrency(upgradeQuote.discount_amount)}
+                          −{fmt(upgradeQuote.discount_amount)}
                         </Text>
                       </View>
                     )}
@@ -392,20 +478,31 @@ const BillingScreen = () => {
                 )}
                 <View style={styles.breakdownRow}>
                   <Text style={styles.breakdownLabel}>Plan price</Text>
-                  <Text style={styles.breakdownValue}>{formatCurrency(upgradeQuote.gross)}</Text>
+                  <Text style={styles.breakdownValue}>{fmt(upgradeQuote.gross)}</Text>
                 </View>
                 {upgradeQuote.credit > 0 && (
                   <View style={styles.breakdownRow}>
                     <Text style={styles.breakdownLabel}>Unused-time credit</Text>
                     <Text style={[styles.breakdownFee, { color: "#059669" }]}>
-                      −{formatCurrency(upgradeQuote.credit)}
+                      −{fmt(upgradeQuote.credit)}
                     </Text>
                   </View>
                 )}
-                <View style={[styles.breakdownRow, { borderTopWidth: 1, borderTopColor: colors.backgroundElement, paddingTop: 6 }]}>
-                  <Text style={[styles.breakdownLabel, { fontWeight: "700" }]}>Amount due</Text>
+                <View
+                  style={[
+                    styles.breakdownRow,
+                    {
+                      borderTopWidth: 1,
+                      borderTopColor: colors.backgroundElement,
+                      paddingTop: 6,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.breakdownLabel, { fontWeight: "700" }]}>
+                    Amount due
+                  </Text>
                   <Text style={[styles.breakdownValue, { fontWeight: "700" }]}>
-                    {formatCurrency(upgradeQuote.amount_due)}
+                    {fmt(upgradeQuote.amount_due)}
                   </Text>
                 </View>
                 <Text style={[styles.invMeta, { marginTop: 4 }]}>
@@ -419,9 +516,14 @@ const BillingScreen = () => {
                 <Pressable
                   onPress={() => upgradeMutation.mutate("wallet")}
                   disabled={upgradeMutation.isPending}
-                  style={[styles.button, { backgroundColor: colors.backgroundElement }]}
+                  style={[
+                    styles.button,
+                    { backgroundColor: colors.backgroundElement },
+                  ]}
                 >
-                  <Text style={[styles.buttonText, { color: colors.text }]}>Pay from wallet</Text>
+                  <Text style={[styles.buttonText, { color: colors.text }]}>
+                    Pay from wallet
+                  </Text>
                 </Pressable>
               </View>
               <View style={{ flex: 1 }}>
@@ -445,92 +547,81 @@ const BillingScreen = () => {
           style={[styles.button, { marginTop: 10, backgroundColor: "transparent" }]}
         >
           <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
-            {changePlanMutation.isPending ? "Scheduling…" : "Schedule downgrade for next period"}
+            {changePlanMutation.isPending
+              ? "Scheduling…"
+              : "Schedule downgrade for next period"}
           </Text>
         </Pressable>
       </View>
 
       {/* Invoices */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Invoices</Text>
-        <FlatList
-          data={invList}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={[styles.invCard, { backgroundColor: colors.card }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Invoices
+        </Text>
+        {invList.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+            <Text style={styles.emptyText}>No invoices yet.</Text>
+          </View>
+        ) : (
+          invList.map((item) => (
+            <View
+              key={item.id}
+              style={[styles.invCard, { backgroundColor: colors.card }]}
+            >
               <View style={styles.invRow}>
-                <View>
-                  <Text style={styles.invNumber}>{item.invoice_number}</Text>
-                  <Text style={styles.invMeta}>
-                    {new Date(item.due_at).toLocaleDateString("en-NG", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.invNumber, { color: colors.text }]}>
+                    {item.invoice_number}
                   </Text>
+                  <Text style={styles.invMeta}>{fmtDate(item.due_at)}</Text>
                 </View>
                 <View style={styles.invAmounts}>
-                  <Text style={styles.invTotal}>
-                    {formatCurrency(item.total_amount)}
+                  <Text style={[styles.invTotal, { color: colors.text }]}>
+                    {fmt(item.total_amount)}
                   </Text>
-                  <Text style={styles.invDue}>
-                    {formatCurrency(item.amount_due)}
-                  </Text>
+                  <Text style={styles.invDue}>{fmt(item.amount_due)}</Text>
                 </View>
-                <View>
+                <View
+                  style={[
+                    styles.badge,
+                    {
+                      backgroundColor:
+                        item.status === "paid"
+                          ? "rgba(5, 150, 105, 0.12)"
+                          : "rgba(217, 119, 6, 0.12)",
+                    },
+                  ]}
+                >
                   <Text
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor:
-                          item.status === "paid"
-                            ? "rgba(5, 150, 105, 0.12)"
-                            : "rgba(217, 119, 6, 0.12)",
-                        color:
-                          item.status === "paid"
-                            ? "#059669"
-                            : "#D97706",
-                      },
-                    ]}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: "700",
+                      color: item.status === "paid" ? "#059669" : "#D97706",
+                    }}
                   >
                     {item.status}
                   </Text>
                 </View>
               </View>
             </View>
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                {invList.length === 0
-                  ? "No invoices yet."
-                  : "All invoices are settled."}
-              </Text>
-            </View>
-          }
-        />
+          ))
+        )}
       </View>
 
       {/* Transaction Fees */}
       <View style={styles.section}>
-        {/* Tier breakdown summary */}
-        {(billableList.length > 0 && (
-          <View style={styles.breakdownCard}>
-            <Text style={[styles.sectionTitle, { fontSize: 13, marginBottom: 10 }]}>
+        {billableList.length > 0 && (
+          <View style={[styles.breakdownCard, { marginBottom: 10 }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text, fontSize: 13, marginBottom: 10 }]}>
               Fee Breakdown by Tier
             </Text>
             {tierBreakdown.map((t) => (
               <View key={t.label} style={styles.breakdownRow}>
                 <Text style={styles.breakdownLabel}>{t.label}</Text>
                 <View style={styles.breakdownValues}>
-                  <Text style={styles.breakdownValue}>
-                    {t.count} sale(s)
-                  </Text>
-                  <Text style={styles.breakdownFee}>
-                    {formatCurrency(t.fee)}
-                  </Text>
+                  <Text style={styles.breakdownValue}>{t.count} sale(s)</Text>
+                  <Text style={styles.breakdownFee}>{fmt(t.fee)}</Text>
                 </View>
               </View>
             ))}
@@ -543,83 +634,83 @@ const BillingScreen = () => {
                   {billableList.length} sale(s)
                 </Text>
                 <Text style={[styles.breakdownFee, { fontWeight: "700" }]}>
-                  {formatCurrency(
-                    billableList.reduce((s, b) => s + b.transaction_fee, 0)
+                  {fmt(
+                    billableList.reduce(
+                      (sum, b) => sum + (Number(b.transaction_fee) || 0),
+                      0
+                    )
                   )}
                 </Text>
               </View>
             </View>
           </View>
-        ))}
-        <Text style={styles.sectionTitle}>Transaction Fees</Text>
-        <FlatList
-          data={billableList}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={[styles.invCard, { backgroundColor: colors.card }]}>
+        )}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Transaction Fees
+        </Text>
+        {billableList.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+            <Text style={styles.emptyText}>No billable transactions yet.</Text>
+          </View>
+        ) : (
+          billableList.map((item) => (
+            <View
+              key={item.id}
+              style={[styles.invCard, { backgroundColor: colors.card }]}
+            >
               <View style={styles.invRow}>
-                <View>
-                  <Text style={styles.invNumber}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.invNumber, { color: colors.text }]}>
                     Sale: {item.sale_id.slice(0, 8)}…
                   </Text>
                   <Text style={styles.invMeta}>
-                    {new Date(item.completed_at).toLocaleDateString("en-NG", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {fmtDate(item.completed_at)} · {fmt(item.transaction_amount)}
                   </Text>
                 </View>
                 <View style={styles.invAmounts}>
-                  <Text style={styles.invFee}>
-                    {formatCurrency(item.transaction_fee)}
-                  </Text>
+                  <Text style={styles.invFee}>{fmt(item.transaction_fee)}</Text>
                   <Text style={styles.invMeta}>
                     {item.fee_label_snapshot ?? "Standard"}
                   </Text>
                 </View>
               </View>
             </View>
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                No billable transactions yet.
-              </Text>
-            </View>
-          }
-        />
+          ))
+        )}
       </View>
 
       {/* Transaction Fee Tiers */}
       {!!feeTiers?.length && (
         <View style={[styles.section, { backgroundColor: colors.card }]}>
-          <Text style={styles.sectionTitle}>Transaction Fee Tiers</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Transaction Fee Tiers
+          </Text>
           <Text style={[styles.invMeta, { marginBottom: 8 }]}>
             Fee per amount band, by plan
           </Text>
           {Array.from(
             new Map(
-              feeTiers.map((t) => [`${t.minimum_amount}-${t.maximum_amount ?? "inf"}`, t]),
-            ).values(),
+              feeTiers.map((t) => [
+                `${t.minimum_amount}-${t.maximum_amount ?? "inf"}`,
+                t,
+              ])
+            ).values()
           ).map((tier) => (
             <View key={tier.id} style={styles.breakdownRow}>
               <Text style={styles.breakdownLabel}>
-                {formatCurrency(tier.minimum_amount)} –{" "}
-                {tier.maximum_amount
-                  ? formatCurrency(tier.maximum_amount)
-                  : "above"}
+                {fmt(tier.minimum_amount)} –{" "}
+                {tier.maximum_amount ? fmt(tier.maximum_amount) : "above"}
               </Text>
               <View style={styles.breakdownValues}>
                 {(publicPlans ?? []).map((p) => {
                   const fee = feeTiers.find(
-                    (f) => f.plan_id === p.id && f.minimum_amount === tier.minimum_amount,
+                    (f) =>
+                      f.plan_id === p.id &&
+                      f.minimum_amount === tier.minimum_amount
                   );
                   return (
                     <Text key={p.id} style={styles.breakdownValue}>
-                      {p.name}: {fee ? formatCurrency(fee.fee_amount) : "—"}
+                      {p.name}: {fee ? fmt(fee.fee_amount) : "—"}
                     </Text>
                   );
                 })}
@@ -631,39 +722,37 @@ const BillingScreen = () => {
 
       {/* Wallet Transactions */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Wallet Transactions</Text>
-        <FlatList
-          data={walletList}
-          keyExtractor={(item) => item.id}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={[styles.invCard, { backgroundColor: colors.card }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Wallet Transactions
+        </Text>
+        {walletList.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+            <Text style={styles.emptyText}>No wallet transactions yet.</Text>
+          </View>
+        ) : (
+          walletList.map((item) => (
+            <View
+              key={item.id}
+              style={[styles.invCard, { backgroundColor: colors.card }]}
+            >
               <View style={styles.invRow}>
-                <View>
-                  <Text style={styles.invNumber}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.invNumber, { color: colors.text }]}>
                     {item.entry_type.replace("_", " ")}
                   </Text>
                   <Text style={styles.invMeta}>
-                    {item.description ?? "—"}
+                    {item.description ?? "—"} · {fmtDate(item.created_at)}
                   </Text>
                 </View>
                 <View style={styles.invAmounts}>
-                  <Text style={styles.invTotal}>
-                    {formatCurrency(item.amount)}
+                  <Text style={[styles.invTotal, { color: colors.text }]}>
+                    {fmt(item.amount)}
                   </Text>
                 </View>
               </View>
             </View>
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                No wallet transactions yet.
-              </Text>
-            </View>
-          }
-        />
+          ))
+        )}
       </View>
     </ScrollView>
   );
@@ -675,6 +764,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  stateScreen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 24,
+  },
+  stateTitle: { fontSize: 16, fontWeight: "700" },
+  stateText: { fontSize: 13, color: "#6b7280", textAlign: "center" },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -723,6 +821,20 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     marginBottom: 10,
   },
+
+  /* Plan picker */
+  planList: { gap: 8 },
+  planRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  planName: { fontSize: 14, fontWeight: "600" },
+  planPrice: { fontSize: 12, fontWeight: "600" },
 
   /* Tier Breakdown */
   breakdownCard: {
@@ -800,6 +912,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     flex: 1,
   },
   invNumber: {
@@ -833,24 +946,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
-    fontSize: 10,
-    fontWeight: "700",
   },
-  empty: {
-    alignItems: "center",
-    paddingVertical: 24,
-    gap: 8,
-  },
+  emptyCard: { borderRadius: 10, padding: 16 },
   emptyText: {
     fontSize: 13,
     color: "#6b7280",
+    textAlign: "center",
   },
   intervalButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#d1d5db",
   },
   intervalText: {
     fontSize: 13,

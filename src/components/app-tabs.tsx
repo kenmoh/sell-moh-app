@@ -20,6 +20,9 @@ const staticPathList = [
   "/profile",
   "/tenant-activity-logs",
   "/open-carts",
+  "/billing",
+  "/tips-settlements",
+  "/tips",
 ];
 
 // literal segment patterns, matched against useSegments()

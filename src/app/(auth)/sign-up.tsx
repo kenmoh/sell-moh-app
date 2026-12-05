@@ -8,11 +8,9 @@ import { useAppleAuth } from "@/lib/apple-auth";
 import { useSession } from "@/lib/ctx";
 import { useGoogleAuth } from "@/lib/google-auth";
 import { LoginResponseData, RegisterRequest } from "@/types/auth";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   LayoutAnimation,
   Platform,
@@ -94,23 +92,23 @@ const SignUp = () => {
   });
   const appleAuth = useAppleAuth();
 
-  const handleSocialSignIn = useCallback(async (
-    provider: "google" | "apple",
-    idToken: string,
-  ) => {
-    try {
-      const res = await socialSignIn({ id_token: idToken, provider });
-      const data = res.data as LoginResponseData;
-      signIn(data.tokens.access_token, data.tokens.refresh_token, data.user);
-      if (data.is_new_user) {
-        router.replace("/(auth)/complete-setup");
-      } else {
-        router.replace("/(tabs)/(pos)");
+  const handleSocialSignIn = useCallback(
+    async (provider: "google" | "apple", idToken: string) => {
+      try {
+        const res = await socialSignIn({ id_token: idToken, provider });
+        const data = res.data as LoginResponseData;
+        signIn(data.tokens.access_token, data.tokens.refresh_token, data.user);
+        if (data.is_new_user) {
+          router.replace("/(auth)/complete-setup");
+        } else {
+          router.replace("/(tabs)/(pos)");
+        }
+      } catch (err: any) {
+        toast.error("Sign Up Failed", err.message || "Social sign-in failed");
       }
-    } catch (err: any) {
-      toast.error("Sign Up Failed", err.message || "Social sign-in failed");
-    }
-  }, [signIn, toast]);
+    },
+    [signIn, toast],
+  );
 
   const updateField = (field: RegisterField, value: string) => {
     setForm((current) => {
@@ -363,7 +361,7 @@ const SignUp = () => {
             )}
           </View>
 
-          <View style={styles.dividerRow}>
+          {/* <View style={styles.dividerRow}>
             <View
               style={[
                 styles.dividerLine,
@@ -379,9 +377,9 @@ const SignUp = () => {
                 { backgroundColor: colors.backgroundSelected },
               ]}
             />
-          </View>
+          </View> */}
 
-          <View style={styles.socialRow}>
+          {/* <View style={styles.socialRow}>
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={async () => {
@@ -447,7 +445,7 @@ const SignUp = () => {
                 Apple
               </Text>
             </TouchableOpacity>
-          </View>
+          </View> */}
 
           <View style={styles.footerRow}>
             <Text style={[styles.footerText, { color: colors.textSecondary }]}>

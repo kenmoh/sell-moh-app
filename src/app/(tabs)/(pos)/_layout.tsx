@@ -17,6 +17,7 @@ const POSLayout = () => {
           options={{ headerShown: false }}
         />
         <Stack.Screen name="receipt" options={{ headerShown: true }} />
+        <Stack.Screen name="tips" options={{ headerShown: true }} />
       </Stack>
     </AView>
   );

@@ -8,11 +8,9 @@ import { useSession } from "@/lib/ctx";
 import { deviceName } from "@/lib/device-label";
 import { useGoogleAuth } from "@/lib/google-auth";
 import { LoginResponseData } from "@/types/auth";
-import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -21,7 +19,7 @@ import {
   Text,
   TouchableOpacity,
   useColorScheme,
-  View,
+  View
 } from "react-native";
 import { z } from "zod";
 
@@ -58,23 +56,23 @@ const SignIn = () => {
   });
   const appleAuth = useAppleAuth();
 
-  const handleSocialSignIn = useCallback(async (
-    provider: "google" | "apple",
-    idToken: string,
-  ) => {
-    try {
-      const res = await socialSignIn({ id_token: idToken, provider });
-      const data = res.data as LoginResponseData;
-      signIn(data.tokens.access_token, data.tokens.refresh_token, data.user);
-      if (data.is_new_user) {
-        router.replace("/(auth)/complete-setup");
-      } else {
-        router.replace("/(tabs)/(pos)");
+  const handleSocialSignIn = useCallback(
+    async (provider: "google" | "apple", idToken: string) => {
+      try {
+        const res = await socialSignIn({ id_token: idToken, provider });
+        const data = res.data as LoginResponseData;
+        signIn(data.tokens.access_token, data.tokens.refresh_token, data.user);
+        if (data.is_new_user) {
+          router.replace("/(auth)/complete-setup");
+        } else {
+          router.replace("/(tabs)/(pos)");
+        }
+      } catch (err: any) {
+        Alert.alert("Sign In Failed", err.message || "Social sign-in failed");
       }
-    } catch (err: any) {
-      Alert.alert("Sign In Failed", err.message || "Social sign-in failed");
-    }
-  }, [signIn]);
+    },
+    [signIn],
+  );
 
   const handleSignIn = async () => {
     const result = signInSchema.safeParse({ email, password });
@@ -167,7 +165,7 @@ const SignIn = () => {
             />
 
             <View style={styles.optionsRow}>
-              <TouchableOpacity
+              {/* <TouchableOpacity
                 style={styles.rememberRow}
                 onPress={() => setRememberMe(!rememberMe)}
               >
@@ -188,7 +186,7 @@ const SignIn = () => {
                 >
                   Remember me
                 </Text>
-              </TouchableOpacity>
+              </TouchableOpacity> */}
 
               <TouchableOpacity
                 onPress={() => router.push("/(auth)/forgot-password")}
@@ -210,7 +208,7 @@ const SignIn = () => {
             />
           </View>
 
-          <View style={styles.dividerRow}>
+          {/* <View style={styles.dividerRow}>
             <View
               style={[
                 styles.dividerLine,
@@ -226,9 +224,9 @@ const SignIn = () => {
                 { backgroundColor: colors.backgroundSelected },
               ]}
             />
-          </View>
+          </View> */}
 
-          <View style={styles.socialRow}>
+          {/* <View style={styles.socialRow}>
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={async () => {
@@ -294,7 +292,7 @@ const SignIn = () => {
                 Apple
               </Text>
             </TouchableOpacity>
-          </View>
+          </View> */}
 
           <View style={styles.footerRow}>
             <Text style={[styles.footerText, { color: colors.textSecondary }]}>

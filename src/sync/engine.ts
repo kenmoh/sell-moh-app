@@ -1,9 +1,10 @@
 import NetInfo from '@react-native-community/netinfo';
-import { apiClient, BASE_URL } from '../api/client';
+// import { apiClient, BASE_URL, getSessionData } from '../api/client';
 import { getDb } from '../database';
 import { entityRepo } from '../database/repositories/entity.repo';
 import { syncQueueRepo, syncMetadataRepo } from '../database/repositories/sync.repo';
-import type { EntityType, SyncEvent, SyncSnapshotResult, FullSyncResult } from '../database/types';
+import type { EntityType } from '../database/types';
+// import type { SyncEvent, SyncSnapshotResult, FullSyncResult } from '../database/types';
 
 const DEVICE_ID_KEY = 'device_id';
 const LAST_CURSOR_KEY = 'last_cursor';
@@ -12,7 +13,7 @@ const IS_INITIAL_SYNCED_KEY = 'is_initial_synced';
 
 let _deviceId: string | null = null;
 let _isSyncing = false;
-let _isOnline = true;
+// let _isOnline = true;
 let _netInfoSub: (() => void) | null = null;
 const _listeners: Set<() => void> = new Set();
 
@@ -55,6 +56,9 @@ export async function hasInitialSync(): Promise<boolean> {
 
 /** Download the full data snapshot from the server and replace local data. */
 export async function initialSync(force = false): Promise<void> {
+  // Mobile client sync is temporarily paused.
+  void force;
+  /*
   if (!force && (await hasInitialSync())) return;
   _isSyncing = true;
   notifyListeners();
@@ -62,7 +66,7 @@ export async function initialSync(force = false): Promise<void> {
     const response = await apiClient.get<SyncSnapshotResult>('/sync/snapshot');
     if (!response.ok) throw new Error('Snapshot failed');
     const { entities, cursor } = response.data || { entities: [], cursor: '' };
-    await entityRepo.bulkUpsert(entities as any);
+    await entityRepo.bulkUpsert((entities || []) as any);
     await syncMetadataRepo.set(IS_INITIAL_SYNCED_KEY, 'true');
     const now = new Date().toISOString();
     await syncMetadataRepo.set(LAST_SYNC_KEY, now);
@@ -72,16 +76,23 @@ export async function initialSync(force = false): Promise<void> {
     _isSyncing = false;
     notifyListeners();
   }
+  */
 }
 
 /** Push pending events and pull server events in one call. */
 export async function incrementalSync(): Promise<void> {
+  // Mobile client sync is temporarily paused.
+  /*
   if (_isSyncing) return;
   const online = await isOnline();
   if (!online) return;
 
+  const session = await getSessionData();
+  if (!session) return;
+
   _isSyncing = true;
   notifyListeners();
+  let syncingClientIds: string[] = [];
   try {
     const deviceId = await getDeviceId();
     const lastCursor = await syncMetadataRepo.get(LAST_CURSOR_KEY);
@@ -99,6 +110,7 @@ export async function incrementalSync(): Promise<void> {
     const clientIds = events.map(e => e.client_id!).filter(Boolean);
     if (clientIds.length > 0) {
       await syncQueueRepo.markSyncing(clientIds);
+      syncingClientIds = clientIds;
     }
 
     // Call full sync endpoint
@@ -166,12 +178,28 @@ export async function incrementalSync(): Promise<void> {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     await syncQueueRepo.cleanupSynced(sevenDaysAgo);
+
+    syncingClientIds = [];
   } catch (error) {
-    console.error('[Sync] incrementalSync failed:', error);
+    // Reset events that were marked syncing back to pending so they can be retried.
+    if (syncingClientIds.length > 0) {
+      await syncQueueRepo.resetSyncingToPending(syncingClientIds);
+    }
+    const resp = (error as any)?.response;
+    if (resp) {
+      console.error('[Sync] incrementalSync failed:', {
+        status: resp.status,
+        statusText: resp.statusText,
+        data: resp.data,
+      });
+    } else {
+      console.error('[Sync] incrementalSync failed:', error);
+    }
   } finally {
     _isSyncing = false;
     notifyListeners();
   }
+  */
 }
 
 /** Apply a locally captured offline sale to the entity store and stock. */
@@ -242,6 +270,10 @@ async function applyServerEvent(event: { event_type: string; payload: Record<str
 
 /** Queue a local change for later sync. */
 export async function queueEvent(eventType: string, payload: Record<string, any>): Promise<void> {
+  // Do not enqueue offline operations while sync is paused.
+  void eventType;
+  void payload;
+  /*
   const clientId = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = new Date().toISOString();
   await syncQueueRepo.enqueue({
@@ -260,10 +292,14 @@ export async function queueEvent(eventType: string, payload: Record<string, any>
     await applyServerEvent({ event_type: eventType, payload });
   }
   notifyListeners();
+  */
 }
 
 /** Start background sync — checks connectivity and syncs periodically. */
 export async function startBackgroundSync(intervalMs: number = 30000): Promise<void> {
+  // Automatic client sync is temporarily paused.
+  void intervalMs;
+  /*
   // Check connectivity changes
   const sub = await NetInfo.addEventListener(state => {
     _isOnline = state.isConnected ?? false;
@@ -283,6 +319,7 @@ export async function startBackgroundSync(intervalMs: number = 30000): Promise<v
 
   // Store interval ID and listener for cleanup
   (globalThis as any).__syncInterval = interval;
+  */
 }
 
 export function stopBackgroundSync(): void {
