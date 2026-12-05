@@ -138,17 +138,20 @@ export default function PaymentDetailsSheet({
       setPaying(true);
 
       if (display.method === "cash") {
+        // Cash is recorded immediately - no Flutterwave needed
         await confirmPayment({ intent_id: display.intent_id });
         await queryClient.invalidateQueries({ queryKey: ["pending-payments"] });
         Alert.alert("Success", "Payment confirmed");
         onVisibleChange(false);
       } else if (display.method === "card") {
+        // Card uses Flutterwave payment link
         const url = display.authorization_url;
         if (url) {
           await Clipboard.setStringAsync(url);
           Alert.alert("Copied", "Payment link copied to clipboard");
         }
       } else if (display.method === "transfer") {
+        // Transfer shows account details for manual transfer
         if (display.account_number) {
           await Clipboard.setStringAsync(display.account_number);
           Alert.alert("Copied", "Account number copied to clipboard");
