@@ -828,7 +828,8 @@ interface CartCheckoutButtonProps {
   numCash: number;
   numTransfer: number;
   numCard: number;
-  onCheckout: (method?: "cash" | "transfer" | "split") => void;
+  isSubmitting: boolean;
+  onCheckout: (method?: "cash" | "transfer" | "card" | "split") => void;
 }
 
 const SPLIT_SPRING = { damping: 16, stiffness: 140, mass: 0.8 };
@@ -840,6 +841,7 @@ export const CartCheckoutButton = ({
   numCash,
   numTransfer,
   numCard,
+  isSubmitting,
   onCheckout,
 }: CartCheckoutButtonProps) => {
   const isSplit = paymentMethod === "split";
@@ -853,7 +855,9 @@ export const CartCheckoutButton = ({
           .stiffness(SPLIT_SPRING.stiffness)}
       >
         <Button
-          disabled={!isPaidValid}
+          disabled={!isPaidValid || isSubmitting}
+          loading={isSubmitting}
+          loadingTitle="Processing..."
           fullWidth
           leftIcon={(color) => (
             <Lucide name="check-circle" size={20} color={color} />
@@ -874,7 +878,9 @@ export const CartCheckoutButton = ({
         .stiffness(SPLIT_SPRING.stiffness)}
     >
       <Button
-        disabled={!isPaidValid}
+        disabled={!isPaidValid || isSubmitting}
+        loading={isSubmitting}
+        loadingTitle="Processing..."
         fullWidth
         leftIcon={(color) => (
           <Lucide name="check-circle" size={20} color={color} />
@@ -907,12 +913,13 @@ interface CartPaymentSectionProps {
   splitPaidTransfer: boolean;
   splitPaidCard: boolean;
   colors: ColorPalette;
+  isSubmitting: boolean;
   onSelectPaymentMethod: (method: PaymentMethod) => void;
   onCashChange: (val: string) => void;
   onTransferChange: (val: string) => void;
   onCardChange: (val: string) => void;
   onSplitEven: () => void;
-  onCheckout: (method?: "cash" | "transfer" | "split") => void;
+  onCheckout: (method?: "cash" | "transfer" | "card" | "split") => void;
 }
 
 export const CartPaymentSection = ({
@@ -935,6 +942,7 @@ export const CartPaymentSection = ({
   splitPaidTransfer,
   splitPaidCard,
   colors,
+  isSubmitting,
   onSelectPaymentMethod,
   onCashChange,
   onTransferChange,
@@ -993,6 +1001,7 @@ export const CartPaymentSection = ({
         numCash={numCash}
         numTransfer={numTransfer}
         numCard={numCard}
+        isSubmitting={isSubmitting}
         onCheckout={onCheckout}
       />
     </View>
@@ -1071,6 +1080,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const [pendingVoidItems, setPendingVoidItems] = useState<
     { itemId: string; productId: string; maxQty: number }[]
   >([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync API cart items (with itemId) into Zustand when sheet opens
   useEffect(() => {
@@ -1164,9 +1174,11 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         : 0;
 
   const numCard =
-    paymentMethod === "split"
-      ? parseFloat(cardInput) || 0
-      : 0;
+    paymentMethod === "card"
+      ? finalTotal
+      : paymentMethod === "split"
+        ? parseFloat(cardInput) || 0
+        : 0;
 
   const totalPaid = numCash + numTransfer + numCard;
   const isPaidValid = finalTotal > 0 && Math.abs(totalPaid - finalTotal) < 0.01;
@@ -1285,6 +1297,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       );
       return;
     }
+    setIsSubmitting(true);
 
     const resolvedMethod = method ?? paymentMethod;
 
@@ -1371,6 +1384,8 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setIsSuccess(true);
     } catch (err: any) {
       Alert.alert("Payment Failed", err?.message || "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1593,6 +1608,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
                   splitPaidTransfer={splitPaidTransfer}
                   splitPaidCard={splitPaidCard}
                   colors={colors}
+                  isSubmitting={isSubmitting}
                   onSelectPaymentMethod={handleSelectPaymentMethod}
                   onCashChange={handleCashChange}
                   onTransferChange={handleTransferChange}
