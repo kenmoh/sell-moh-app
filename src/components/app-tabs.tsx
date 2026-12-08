@@ -79,7 +79,7 @@ export default function AppTabs() {
       labelVisibilityMode="labeled"
     >
       <NativeTabs.Trigger name="(pos)">
-        <NativeTabs.Trigger.Label>POS</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Storefront</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="cart.fill" md={"home"} />
       </NativeTabs.Trigger>
 
