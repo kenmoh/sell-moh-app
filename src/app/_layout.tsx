@@ -1,4 +1,5 @@
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { AppUpdateGate } from "@/components/app-update-gate";
 import { CurrencyProvider } from "@/lib/currency-context";
 // import { SyncStatusBar } from "@/components/SyncStatusBar";
 import { ToastContainer } from "@/components/toast-container";
@@ -35,7 +36,9 @@ export default function RootLayout() {
                 <ActiveStoreProvider>
                   <OnboardingProvider>
                     <SplashScreenController />
-                    <RootNavigator />
+                    <AppUpdateGate>
+                      <RootNavigator />
+                    </AppUpdateGate>
                   </OnboardingProvider>
                 </ActiveStoreProvider>
                 </CurrencyProvider>

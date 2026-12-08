@@ -1,7 +1,7 @@
 # 0001. Manage mobile app updates with a backend release gate
 
 **Date**: 2026-12-08
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -284,18 +284,20 @@ The project has no recorded build approach, so this plan uses end to end tracer 
 
 **Slice 1: optional update end to end**
 
-1. Create the Alembic migration for `app_releases` with its unique constraint, partial active index, check constraints, and the `platform:releases:read` and `platform:releases:manage` permission rows. Add the `AppRelease` model to `app/platform/models.py`. Satisfies **AC-1**, **AC-3**, **AC-4**.
-2. Add `app/platform/releases.py` with the release decision service and the public `GET /app/updates/check` endpoint. Add the dedicated rate limiter, the no store header, and the global limiter exemption in `app/middleware/rate_limiter.py`. Register the router in `app/main.py`. Satisfies **AC-5**, **AC-6**.
-3. Add the platform release endpoints in the same module: paginated list, create draft, patch, activate with rollback confirmation, and delete draft. Add audit entries and transaction locking. Register the router. Satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**.
-4. Add the mobile dependency with `npx expo install expo-in-app-updates`, the `AppUpdateCheck` type, the API client in `src/api/app-updates.ts`, the key value storage helpers in `src/lib/app-update-storage.ts`, and the check hook in `src/lib/use-app-update.ts`. Satisfies **AC-7**, **AC-9**, **AC-12**.
-5. Add `src/components/app-update-gate.tsx` with the optional modal, the Play availability check, the 24 hour cadence, the Later snooze, the cancelled optional flow handling, the flexible update action, the 5 second request timeout, and the Play Store listing fallback. Mount the gate around `RootNavigator` in `src/app/_layout.tsx` with the onboarding, web, iOS, Expo Go, and development guards. Satisfies **AC-7**, **AC-8**, **AC-9**, **AC-11**, **AC-13**.
-6. Add the admin release types, `src/data/releases.ts`, `src/hooks/use-releases.ts`, the `admin.releases.tsx` page, and the App releases item in `src/components/app-sidebar.tsx`. Show the active release, the paginated history table, the create dialog with a helper that the version code must match the EAS production build, notes editing, publish and rollback confirmations, and permission based actions. Keep the page Android only in this version and regenerate the route tree. Satisfies **AC-2**, **AC-4**.
+- [x] 1. Create the Alembic migration for `app_releases` with its unique constraint, partial active index, check constraints, and the `platform:releases:read` and `platform:releases:manage` permission rows. Add the `AppRelease` model to `app/platform/models.py`. Satisfies **AC-1**, **AC-3**, **AC-4**.
+- [x] 2. Add `app/platform/releases.py` with the release decision service and the public `GET /app/updates/check` endpoint. Add the dedicated rate limiter, the no store header, and the global limiter exemption in `app/middleware/rate_limiter.py`. Register the router in `app/main.py`. Satisfies **AC-5**, **AC-6**.
+- [x] 3. Add the platform release endpoints in the same module: paginated list, create draft, patch, activate with rollback confirmation, and delete draft. Add audit entries and transaction locking. Register the router. Satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**.
+- [x] 4. Add the mobile dependency with `npx expo install expo-in-app-updates`, the `AppUpdateCheck` type, the API client in `src/api/app-updates.ts`, the key value storage helpers in `src/lib/app-update-storage.ts`, and the check hook in `src/lib/use-app-update.ts`. Satisfies **AC-7**, **AC-9**, **AC-12**.
+- [x] 5. Add `src/components/app-update-gate.tsx` with the optional modal, the Play availability check, the 24 hour cadence, the Later snooze, the cancelled optional flow handling, the flexible update action, the 5 second request timeout, and the Play Store listing fallback. Mount the gate around `RootNavigator` in `src/app/_layout.tsx` with the onboarding, web, iOS, Expo Go, and development guards. Satisfies **AC-7**, **AC-8**, **AC-9**, **AC-11**, **AC-13**.
+- [x] 6. Add the admin release types, `src/data/releases.ts`, `src/hooks/use-releases.ts`, the `admin.releases.tsx` page, and the App releases item in `src/components/app-sidebar.tsx`. Show the active release, the paginated history table, the create dialog with a helper that the version code must match the EAS production build, notes editing, publish and rollback confirmations, and permission based actions. Keep the page Android only in this version and regenerate the route tree. Satisfies **AC-2**, **AC-4**.
 
 **Slice 2: forced updates and resilience**
 
-7. Add the mandatory blocking screen to `src/components/app-update-gate.tsx`. It replaces the navigator, starts the immediate Play flow, blocks Android back, keeps an Update now retry after cancellation, and offers the Play Store listing fallback. Satisfies **AC-10**, **AC-12**.
-8. Add the confirmed mandatory cache with `minimum_version_code` as the offline blocking value, the Play rollout wait with a one hour retry, the Play version comparison against the minimum, the rollback and installed build clearing on a successful check, and the unreadable version code guard. Satisfies **AC-11**, **AC-12**, **AC-13**, **AC-14**.
-9. Add backend pytest coverage for validation, decision logic, activation races, permissions, audit entries, and rate limiting. Add mobile checks for the gate state transitions, then run `npx tsc --noEmit`, lint, and an Android export. Verify a real update with Play internal app sharing on a device with an older build. Satisfies **AC-1** through **AC-14**.
+- [x] 7. Add the mandatory blocking screen to `src/components/app-update-gate.tsx`. It replaces the navigator, starts the immediate Play flow, blocks Android back, keeps an Update now retry after cancellation, and offers the Play Store listing fallback. Satisfies **AC-10**, **AC-12**.
+- [x] 8. Add the confirmed mandatory cache with `minimum_version_code` as the offline blocking value, the Play rollout wait with a one hour retry, the Play version comparison against the minimum, the rollback and installed build clearing on a successful check, and the unreadable version code guard. Satisfies **AC-11**, **AC-12**, **AC-13**, **AC-14**.
+- [ ] 9. Add backend pytest coverage for validation, decision logic, activation races, permissions, audit entries, and rate limiting. Add mobile checks for the gate state transitions, then run `npx tsc --noEmit`, lint, and an Android export. Verify a real update with Play internal app sharing on a device with an older build. Satisfies **AC-1** through **AC-14**.
+
+Progress note: the backend tests pass, and the mobile typecheck, lint, and Android export pass. The project has no mobile test runner, so the gate transitions were not unit tested. Device verification with Play internal app sharing is still pending and needs a production build that contains the native module.
 
 ## Consequences
 
