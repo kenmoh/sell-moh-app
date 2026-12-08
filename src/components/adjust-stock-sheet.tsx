@@ -9,7 +9,7 @@ import { useSession } from "@/lib/ctx";
 import { AdjustProduct } from "@/types/product";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -63,18 +63,23 @@ const AdjustStockSheet = ({
     {},
   );
 
-  useEffect(() => {
-    setUnitCostValue(String(unitCost));
-  }, [unitCost]);
-
   const toast = useToast();
 
   const { mutate: adjustMutation, isPending } = useMutation({
-    mutationFn: (data: AdjustProduct) => adjustProduct(user?.store_id!, data),
+    mutationFn: (data: AdjustProduct) => {
+      // Owners have no user.store_id; the screen passes the resolved active
+      // store instead (same as the web admin's resolvedStoreId).
+      const targetStoreId = storeId || user?.store_id;
+      if (!targetStoreId) {
+        throw new Error("No store selected");
+      }
+      return adjustProduct(targetStoreId, data);
+    },
 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["product", productId] });
+      toast.success("Stock adjusted");
       onVisibleChange(false);
       reset();
     },

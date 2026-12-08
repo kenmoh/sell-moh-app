@@ -508,6 +508,7 @@ const InventoryScreen = () => {
       />
 
       <AdjustStockSheet
+        key={selectedItem?.id ?? "none"}
         visible={adjustSheetVisible}
         onVisibleChange={setAdjustSheetVisible}
         productId={selectedItem?.id ?? ""}
