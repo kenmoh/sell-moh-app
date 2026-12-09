@@ -17,7 +17,7 @@ import { useActiveStore } from "@/lib/store-context";
 import Lucide from "@react-native-vector-icons/lucide";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import {
   ActivityIndicator,
@@ -1081,6 +1081,8 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const [pendingVoidItems, setPendingVoidItems] = useState<
     { itemId: string; productId: string; maxQty: number }[]
   >([]);
+  const [isSubmittingVoid, setIsSubmittingVoid] = useState(false);
+  const voidSubmitInFlight = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync API cart items (with itemId) into Zustand when sheet opens
@@ -1499,7 +1501,16 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   };
 
   const handleVoidSubmit = async () => {
-    if (!voidPin.trim() || pendingVoidItems.length === 0) return;
+    if (
+      !voidPin.trim() ||
+      pendingVoidItems.length === 0 ||
+      voidSubmitInFlight.current
+    ) {
+      return;
+    }
+    voidSubmitInFlight.current = true;
+    setIsSubmittingVoid(true);
+
     try {
       const pin = voidPin.trim();
       const isClearAll = pendingVoidItems.length > 1 && !voidQty.trim();
@@ -1546,6 +1557,9 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setVoidPinVisible(false);
     } catch (e: any) {
       error("Error", e?.message || "Invalid PIN or void failed");
+    } finally {
+      voidSubmitInFlight.current = false;
+      setIsSubmittingVoid(false);
     }
   };
 
@@ -1708,6 +1722,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
               setVoidQty("");
               setPendingVoidItems([]);
             }}
+            disabled={isSubmittingVoid}
             style={[
               styles.voidCancelBtn,
               { borderColor: colors.backgroundElement },
@@ -1719,17 +1734,27 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
           </Pressable>
           <Pressable
             onPress={handleVoidSubmit}
-            disabled={!voidPin.trim()}
+            disabled={!voidPin.trim() || isSubmittingVoid}
             style={[
               styles.voidConfirmBtn,
               {
                 backgroundColor: !voidPin.trim()
-                  ? colors.textSecondary
-                  : colors.error,
+                  ? colors.backgroundElement
+                  : "#D32F2F",
               },
             ]}
           >
-            <Text style={styles.voidConfirmText}>Confirm</Text>
+            {isSubmittingVoid && (
+              <ActivityIndicator size="small" color="#fff" />
+            )}
+            <Text
+              style={[
+                styles.voidConfirmText,
+                !voidPin.trim() && { color: colors.textSecondary },
+              ]}
+            >
+              {isSubmittingVoid ? "Confirming..." : "Confirm"}
+            </Text>
           </Pressable>
         </View>
       </AppBottomSheet>
@@ -2115,7 +2140,10 @@ const styles = StyleSheet.create({
   voidCancelText: { fontSize: 14, fontWeight: "600" },
   voidConfirmBtn: {
     flex: 1,
-    borderRadius: 10,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 999,
     paddingVertical: 12,
     alignItems: "center",
   },
