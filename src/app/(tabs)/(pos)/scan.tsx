@@ -42,6 +42,7 @@ const money = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 function toScannedProduct(response: ProductResponse): Product {
   return {
     id: response.id,
+    public_id: response.public_id,
     name: response.name,
     description: response.sku ?? "",
     price: response.selling_price,
@@ -231,7 +232,14 @@ export default function ScanScreen() {
         product_id: product.id,
         qty: quantity,
       });
-      state.addItem(product, quantity, item.id);
+      state.addItem(
+        {
+          ...product,
+          public_id: product.public_id ?? item.product_public_id,
+        },
+        quantity,
+        item.id,
+      );
       toast.success("Added to cart", `${quantity} × ${product.name}`);
       resetScanner();
     } catch (error) {

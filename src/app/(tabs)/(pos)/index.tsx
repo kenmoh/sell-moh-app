@@ -126,6 +126,7 @@ const POSScreen = () => {
     () =>
       allProducts.map((p) => ({
         id: p.id,
+        public_id: p.public_id,
         name: p.name,
         description: p.sku ?? "",
         price: p.selling_price,
@@ -302,7 +303,14 @@ const POSScreen = () => {
                 }
                 addToCart(cartId, { product_id: item.id })
                   .then((res) => {
-                    state.addItem(item, 1, res.id);
+                    state.addItem(
+                      {
+                        ...item,
+                        public_id: item.public_id ?? res.product_public_id,
+                      },
+                      1,
+                      res.id,
+                    );
                     void state.saveLocalCart(cartId);
                   })
                   .catch(() => {});

@@ -1091,24 +1091,43 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
         const state = useCartStore.getState();
         const cart = state.carts.find((c) => c.id === activeCartId);
         if (!cart) return;
-        const merged = apiCart.items.map((apiItem) => {
+        const merged: CartItem[] = apiCart.items.map((apiItem) => {
           const local = cart.items.find(
             (i) => i.product.id === apiItem.product_id,
           );
+          const baseProduct = local?.product ?? {
+            id: apiItem.product_id,
+            name: apiItem.name,
+            price: apiItem.unit_price,
+            in_stock: 0,
+          };
           return {
-            product: local?.product ?? {
-              id: apiItem.product_id,
-              name: apiItem.name,
-              price: apiItem.unit_price,
-              in_stock: 0,
+            product: {
+              ...baseProduct,
+              public_id:
+                baseProduct.public_id ||
+                apiItem.product_public_id ||
+                undefined,
             },
-            quantity: apiItem.qty,
+            // Keep the cashier's local qty and override: they are what the
+            // checkout payload sends, and the server cart does not track them.
+            quantity: local?.quantity ?? apiItem.qty,
             itemId: apiItem.id,
+            extra: local?.extra ?? apiItem.extra ?? 0,
           };
         });
+        // Lines added locally while the server cart was unavailable stay.
+        const serverProductIds = new Set(
+          apiCart.items.map((apiItem) => apiItem.product_id),
+        );
+        const localOnly = cart.items.filter(
+          (i) => !serverProductIds.has(i.product.id),
+        );
         useCartStore.setState((s) => ({
           carts: s.carts.map((c) =>
-            c.id === activeCartId ? { ...c, items: merged } : c,
+            c.id === activeCartId
+              ? { ...c, items: [...merged, ...localOnly] }
+              : c,
           ),
         }));
       })
@@ -1325,18 +1344,19 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       }
     }
 
-    // Build checkout items with public_id and extra for price overrides
+    // Always send the lines the cashier sees: the server prices them from the
+    // catalog, but qty and the per-line override only exist on this device.
+    // The checkout API accepts either the short public id or the product UUID.
     const saleItems = items.map((line) => ({
-      product_public_id: line.product.public_id ?? "",
+      product_public_id: line.product.public_id || line.product.id,
       qty: line.quantity,
       extra: line.extra ?? 0,
     }));
-    const canSendItems = saleItems.every((item) => item.product_public_id);
 
     try {
       const checkout = await checkoutCart(activeCartId, {
         store_id: storeId,
-        items: canSendItems ? saleItems : undefined,
+        items: saleItems,
         coupon_code: activeCart?.couponCode ?? undefined,
         payment_method: resolvedMethod === "split" ? "transfer" : resolvedMethod,
       });
