@@ -1,4 +1,5 @@
 import { fetchTipsSummary, listTips } from "@/api/tips";
+import { fetchBusinessSettings } from "@/api/business";
 import { Button } from "@/components/button";
 import { Colors } from "@/constants/theme";
 import { useSession } from "@/lib/ctx";
@@ -45,6 +46,13 @@ export default function MyTipsScreen() {
   const cashierId = user?.user_id ?? "";
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
 
+  const { data: businessSettings } = useQuery({
+    queryKey: ["business-settings"],
+    queryFn: fetchBusinessSettings,
+    staleTime: 5 * 60 * 1000,
+  });
+  const tipsDisabled = businessSettings?.show_tips === false;
+
   const {
     data: summaries,
     isPending: summaryPending,
@@ -53,7 +61,7 @@ export default function MyTipsScreen() {
   } = useQuery({
     queryKey: ["tips-summary", cashierId],
     queryFn: () => fetchTipsSummary(cashierId),
-    enabled: !!cashierId,
+    enabled: !!cashierId && !tipsDisabled,
   });
 
   const {
@@ -68,7 +76,7 @@ export default function MyTipsScreen() {
         cashier_id: cashierId,
         status: statusFilter === "all" ? undefined : statusFilter,
       }),
-    enabled: !!cashierId,
+    enabled: !!cashierId && !tipsDisabled,
   });
 
   const summary =
@@ -112,6 +120,16 @@ export default function MyTipsScreen() {
       <View style={[styles.centered, { backgroundColor: colors.background }]}>
         <Text style={[styles.empty, { color: colors.textSecondary }]}>
           Sign in as a cashier to see tips.
+        </Text>
+      </View>
+    );
+  }
+
+  if (tipsDisabled) {
+    return (
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <Text style={[styles.empty, { color: colors.textSecondary }]}>
+          Tips are turned off for cashiers by your business owner.
         </Text>
       </View>
     );

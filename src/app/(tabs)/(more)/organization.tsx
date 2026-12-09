@@ -49,6 +49,7 @@ const OrganizationScreen = () => {
     account_name?: string;
     bank_name?: string;
     allow_price_override?: boolean;
+    show_tips?: boolean;
   }>({});
 
   const {
@@ -75,6 +76,7 @@ const OrganizationScreen = () => {
   const bankName = draft.bank_name ?? business?.bank_name ?? "";
   const allowOverride =
     draft.allow_price_override ?? business?.allow_price_override ?? false;
+  const showTips = draft.show_tips ?? business?.show_tips ?? false;
 
   const trimmedName = name.trim();
   const trimmedPhone = phone.trim();
@@ -97,7 +99,8 @@ const OrganizationScreen = () => {
       trimmedAccountNumber !== (business?.account_number ?? "") ||
       trimmedAccountName !== (business?.account_name ?? "") ||
       trimmedBankName !== (business?.bank_name ?? "") ||
-      allowOverride !== (business?.allow_price_override ?? false));
+      allowOverride !== (business?.allow_price_override ?? false) ||
+      showTips !== (business?.show_tips ?? false));
   const canSave = canManage && hasChanges && !nameInvalid;
 
   const saveMutation = useMutation({
@@ -113,6 +116,7 @@ const OrganizationScreen = () => {
         account_name: trimmedAccountName || undefined,
         bank_name: trimmedBankName || undefined,
         allow_price_override: isOwner ? allowOverride : undefined,
+        show_tips: isOwner ? showTips : undefined,
       }),
     onSuccess: (updated) => {
       setDraft({});
@@ -413,6 +417,33 @@ const OrganizationScreen = () => {
                     Owner-only. When enabled, cashiers can set per-line price
                     overrides in the POS.
                   </Text>
+
+                  <View style={styles.switchSpacer} />
+                  <Text
+                    style={[
+                      styles.sectionLabel,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Show tips to cashiers
+                  </Text>
+                  <Host matchContents>
+                    <Switch
+                      value={showTips}
+                      onValueChange={(value) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          show_tips: value,
+                        }))
+                      }
+                      disabled={saveMutation.isPending}
+                    />
+                  </Host>
+                  <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
+                    Owner-only. When enabled, cashiers see the tips icon in the
+                    POS and can view tips they earned. Tips are still recorded
+                    when hidden.
+                  </Text>
                 </View>
               )}
             </View>
@@ -501,6 +532,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   fieldStack: { gap: 12 },
+  switchSpacer: { height: 8 },
   saveButton: {
     flexDirection: "row",
     alignItems: "center",

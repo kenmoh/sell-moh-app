@@ -322,9 +322,12 @@ export const deleteEmployee = async (
 };
 
 // ____________________________________Auto Create Cart____________________________________
-export const toggleAutoCreateCart = async (): Promise<{ auto_create_cart: boolean }> => {
+export const setAutoCreateCart = async (
+  enabled: boolean,
+): Promise<{ auto_create_cart: boolean }> => {
   const res = await apiClient.patch<{ data: { auto_create_cart: boolean } }>(
     `${URL}/auto-create-cart`,
+    { auto_create_cart: enabled },
   );
 
   if (!res.ok) {

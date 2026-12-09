@@ -5,6 +5,7 @@ export interface BusinessSettings {
   currency: string | null;
   logo_url: string | null;
   allow_price_override: boolean | null;
+  show_tips: boolean | null;
   settings: Record<string, unknown>;
   // Additional fields matching web BusinessProfile
   business_description: string | null;
@@ -21,6 +22,7 @@ export interface BusinessUpdate {
   currency?: string;
   logo_url?: string;
   allow_price_override?: boolean;
+  show_tips?: boolean;
   settings?: Record<string, unknown>;
   // Additional fields matching web BusinessProfile
   business_description?: string;

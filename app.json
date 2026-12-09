@@ -112,7 +112,7 @@
         {
           "backgroundColor": "#208AEF",
           "image": "./assets/images/icon-iphone.png",
-          "imageWidth": 210
+          "imageWidth": 170
         }
       ],
       "expo-image",

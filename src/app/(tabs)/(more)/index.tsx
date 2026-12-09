@@ -1,12 +1,13 @@
-import { fetchMe, toggleAutoCreateCart } from "@/api/auth";
+import { fetchMe, setAutoCreateCart } from "@/api/auth";
 import LinkItem from "@/components/link-item";
 import MoreCard from "@/components/MoreCard";
 import { Colors } from "@/constants/theme";
 import { useSession } from "@/lib/ctx";
 import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
+import { useEffect } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -21,25 +22,39 @@ const More = () => {
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? "light"];
   const { signOut, user, updateUser } = useSession();
+  const isTenantOwner =
+    user?.roles?.includes("owner") ??
+    user?.role.split(",").some((role) => role.trim().toLowerCase() === "owner");
 
-  const { mutate: toggleCart } = useMutation({
-    mutationFn: toggleAutoCreateCart,
-    onMutate: async () => {
+  const { mutate: setAutoCart } = useMutation({
+    mutationFn: setAutoCreateCart,
+    // Send the state the cashier chose, not a toggle: a stale stored user or
+    // a retried request must not flip the flag back off.
+    onMutate: async (enabled) => {
       if (!user) return;
       const prev = { ...user };
-      updateUser({ ...user, auto_create_cart: !user.auto_create_cart });
+      updateUser({ ...user, auto_create_cart: enabled });
       return { prev };
     },
-    onError: (_err, _vars, context) => {
+    onError: (_err, _enabled, context) => {
       if (context?.prev) updateUser(context.prev);
     },
-    onSuccess: async () => {
-      try {
-        const me = await fetchMe();
-        if (me) updateUser(me);
-      } catch {}
-    },
   });
+
+  // The stored session can be older than the server (the flag was added
+  // later, or changed on another device), so reconcile it when this screen
+  // opens instead of showing a switch that lies about the saved value.
+  const { data: me } = useQuery({
+    queryKey: ["me"],
+    queryFn: fetchMe,
+    staleTime: 30 * 1000,
+  });
+  useEffect(() => {
+    if (!me || !user) return;
+    if (me.auto_create_cart !== user.auto_create_cart) {
+      updateUser({ ...user, ...me });
+    }
+  }, [me, user, updateUser]);
 
   return (
     <ScrollView
@@ -54,21 +69,25 @@ const More = () => {
     >
       <Stack.Screen options={{ title: "Store Settings", headerShown: true }} />
       <MoreCard label="Store">
-        <LinkItem
-          label="Organization"
-          leadingIcon="building-2"
-          onPress={() => router.push("/(tabs)/(more)/organization")}
-        />
+        {isTenantOwner && (
+          <LinkItem
+            label="Organization"
+            leadingIcon="building-2"
+            onPress={() => router.push("/(tabs)/(more)/organization")}
+          />
+        )}
         <LinkItem
           label="User Profile"
           leadingIcon="user-circle"
           onPress={() => router.push("/(tabs)/(more)/profile")}
         />
-        <LinkItem
-          label="Employees & Roles"
-          leadingIcon="users-round"
-          onPress={() => router.push("/(tabs)/(more)/staff-roles")}
-        />
+        {isTenantOwner && (
+          <LinkItem
+            label="Employees & Roles"
+            leadingIcon="users-round"
+            onPress={() => router.push("/(tabs)/(more)/staff-roles")}
+          />
+        )}
         <LinkItem
           label="Active Sessions"
           leadingIcon="shield"
@@ -109,7 +128,7 @@ const More = () => {
         />
       </MoreCard>
 
-      <MoreCard label="POS">
+      <MoreCard label="STOREFRONT">
         <View style={styles.settingRow}>
           <View style={styles.settingLeft}>
             <View
@@ -131,63 +150,69 @@ const More = () => {
           <Host matchContents>
             <Switch
               value={user?.auto_create_cart ?? false}
-              onValueChange={() => toggleCart()}
+              onValueChange={(enabled) => setAutoCart(enabled)}
             />
           </Host>
         </View>
       </MoreCard>
 
-      <MoreCard label="Payments & Accounting">
-        <LinkItem
-          label="Accounting"
-          leadingIcon={"scale"}
-          onPress={() => router.push("/(tabs)/(more)/accounting")}
-        />
-        <LinkItem
-          label="Tax Settings"
-          leadingIcon={"coins"}
-          onPress={() => router.push("/(tabs)/(more)/tax-settings")}
-        />
+      {isTenantOwner && (
+        <MoreCard label="Payments & Accounting">
+          <LinkItem
+            label="Accounting"
+            leadingIcon={"scale"}
+            onPress={() => router.push("/(tabs)/(more)/accounting")}
+          />
+          <LinkItem
+            label="Tax Settings"
+            leadingIcon={"coins"}
+            onPress={() => router.push("/(tabs)/(more)/tax-settings")}
+          />
 
-        {/* <LinkItem
-          label="Settlements"
-          leadingIcon={"landmark"}
-          onPress={() => router.push("/(tabs)/(more)/settlement")}
-        /> */}
-        <LinkItem
-          label="Billing"
-          leadingIcon={"credit-card"}
-          onPress={() => router.push("/(tabs)/(more)/billing")}
-        />
-        <LinkItem
-          label="Tips & Settlements"
-          leadingIcon={"coins"}
-          onPress={() => router.push("/(tabs)/(more)/tips-settlements")}
-        />
-        <LinkItem
-          label="Reports"
-          leadingIcon={"bar-chart"}
-          onPress={() => router.push("/(tabs)/(more)/report")}
-        />
-      </MoreCard>
-      <MoreCard label="Logs">
-        <LinkItem
-          label="Activity Logs"
-          leadingIcon={"logs"}
-          onPress={() => router.push("/(tabs)/(more)/tenant-activity-logs")}
-        />
-        <LinkItem
-          label="Open Carts"
-          leadingIcon={"shopping-cart"}
-          onPress={() => router.push("/(tabs)/(more)/open-carts")}
-        />
-      </MoreCard>
+          {/* <LinkItem
+            label="Settlements"
+            leadingIcon={"landmark"}
+            onPress={() => router.push("/(tabs)/(more)/settlement")}
+          /> */}
+          <LinkItem
+            label="Billing"
+            leadingIcon={"credit-card"}
+            onPress={() => router.push("/(tabs)/(more)/billing")}
+          />
+          <LinkItem
+            label="Tips & Settlements"
+            leadingIcon={"coins"}
+            onPress={() => router.push("/(tabs)/(more)/tips-settlements")}
+          />
+          <LinkItem
+            label="Reports"
+            leadingIcon={"bar-chart"}
+            onPress={() => router.push("/(tabs)/(more)/report")}
+          />
+        </MoreCard>
+      )}
+      {isTenantOwner && (
+        <MoreCard label="Logs">
+          <LinkItem
+            label="Activity Logs"
+            leadingIcon={"logs"}
+            onPress={() => router.push("/(tabs)/(more)/tenant-activity-logs")}
+          />
+          <LinkItem
+            label="Open Carts"
+            leadingIcon={"shopping-cart"}
+            onPress={() => router.push("/(tabs)/(more)/open-carts")}
+          />
+        </MoreCard>
+      )}
       <MoreCard label="Account">
-        <LinkItem
-          label="Notifications"
-          leadingIcon="bell"
-          onPress={() => router.push("/(tabs)/(more)/notifications")}
-        />
+        {isTenantOwner && (
+          <LinkItem
+            label="Notifications"
+            leadingIcon="bell"
+            onPress={() => router.push("/(tabs)/(more)/notifications")}
+          />
+        )}
 
         <LinkItem label="Help & Support" leadingIcon={"circle-question-mark"} />
         <LinkItem label="Log Out" leadingIcon={"log-out"} onPress={signOut} />

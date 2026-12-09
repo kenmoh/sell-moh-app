@@ -1,4 +1,5 @@
 import { fetchProducts, fetchTenantCategories } from "@/api/inventory";
+import { fetchBusinessSettings } from "@/api/business";
 import { addToCart } from "@/api/cart";
 import { Button } from "@/components/button";
 import Card from "@/components/card";
@@ -46,6 +47,15 @@ const POSScreen = () => {
 
   const { resolvedStoreId: activeStoreId } = useActiveStore();
   const { user } = useSession();
+
+  // Owner-managed visibility for cashier tips. The provider already caches
+  // business settings under this key, so this shares the same request.
+  const { data: businessSettings } = useQuery({
+    queryKey: ["business-settings"],
+    queryFn: fetchBusinessSettings,
+    staleTime: 5 * 60 * 1000,
+  });
+  const showTips = businessSettings?.show_tips === true;
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -221,7 +231,8 @@ const POSScreen = () => {
                 >
                   <Lucide name="scan-qr-code" size={20} color="#3b82f6" />
                 </Pressable>
-                {(user?.permissions ?? []).includes("tips:read") && (
+                {showTips &&
+                  (user?.permissions ?? []).includes("tips:read") && (
                   <Pressable
                     onPress={() => router.push("/(tabs)/(pos)/tips")}
                     style={[
