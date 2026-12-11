@@ -15,6 +15,7 @@ import {
   type BillingInvoice,
 } from "@/api/billing";
 import { Button } from "@/components/button";
+import AppTextInput from "@/components/text-input";
 import { useToast } from "@/hooks/use-toast";
 import { Host, Switch } from "@expo/ui";
 import { formatMoney } from "@/lib/currency";
@@ -36,6 +37,11 @@ import {
 } from "react-native";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// Same column widths as the Compare Stores table so both fee tables scroll
+// and align the same way.
+const FEE_TIER_LABEL_WIDTH = 156;
+const FEE_TIER_COL_WIDTH = 116;
 
 function fmtDate(value: string | null | undefined): string {
   if (!value) return "—";
@@ -193,6 +199,30 @@ const BillingScreen = () => {
   const invList = invoices ?? [];
   const walletList = walletTxns ?? [];
   const billableList = billables ?? [];
+  // The fee list is a long tail; only the most recent sales are useful here.
+  const latestBillables = [...billableList]
+    .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""))
+    .slice(0, 10);
+  const feePlans = publicPlans ?? [];
+  const feeBands = feeTiers
+    ? Array.from(
+        new Map(
+          feeTiers.map((t) => [
+            `${t.minimum_amount}-${t.maximum_amount ?? "inf"}`,
+            t,
+          ])
+        ).values()
+      )
+    : [];
+  const successColor = isDark ? "#34D399" : "#059669";
+  const breakdownCardColors = {
+    backgroundColor: colors.backgroundElement,
+    borderColor: colors.backgroundSelected,
+  };
+  const breakdownDivider = {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.backgroundSelected,
+  };
 
   const tierBreakdown = billableList.reduce(
     (acc: { label: string; count: number; amount: number; fee: number }[], b) => {
@@ -320,14 +350,15 @@ const BillingScreen = () => {
           <Text style={styles.meta}>
             {wallet ? (wallet.currency ?? currency) : "No wallet yet"}
           </Text>
-          <TextInput
-            style={[styles.input, { color: colors.text, marginTop: 8 }]}
-            placeholder="Amount to fund"
-            placeholderTextColor={colors.textSecondary}
-            keyboardType="numeric"
-            value={fundAmount}
-            onChangeText={setFundAmount}
-          />
+          <View style={{ marginTop: 8 }}>
+            <AppTextInput
+              label="Amount to fund"
+              placeholder="0.00"
+              keyboardType="numeric"
+              value={fundAmount}
+              onChangeText={setFundAmount}
+            />
+          </View>
           <Pressable
             onPress={() => {
               const amount = Number(fundAmount);
@@ -453,55 +484,82 @@ const BillingScreen = () => {
             </View>
 
             {upgradeQuote && (
-              <View style={[styles.breakdownCard, { marginTop: 10 }]}>
+              <View
+                style={[
+                  styles.breakdownCard,
+                  breakdownCardColors,
+                  { marginTop: 10 },
+                ]}
+              >
                 {upgradeInterval === "annual" && (
                   <>
-                    <View style={styles.breakdownRow}>
-                      <Text style={styles.breakdownLabel}>
+                    <View style={[styles.breakdownRow, breakdownDivider]}>
+                      <Text
+                        style={[styles.breakdownLabel, { color: colors.text }]}
+                      >
                         12 months at {fmt(upgradeQuote.base_price / 12)}/mo
                       </Text>
-                      <Text style={styles.breakdownValue}>
+                      <Text
+                        style={[
+                          styles.breakdownValue,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
                         {fmt(upgradeQuote.base_price)}
                       </Text>
                     </View>
                     {upgradeQuote.discount_amount > 0 && (
-                      <View style={styles.breakdownRow}>
-                        <Text style={styles.breakdownLabel}>
+                      <View style={[styles.breakdownRow, breakdownDivider]}>
+                        <Text
+                          style={[styles.breakdownLabel, { color: colors.text }]}
+                        >
                           Annual discount ({upgradeQuote.discount_pct}%)
                         </Text>
-                        <Text style={[styles.breakdownFee, { color: "#059669" }]}>
+                        <Text style={[styles.breakdownFee, { color: successColor }]}>
                           −{fmt(upgradeQuote.discount_amount)}
                         </Text>
                       </View>
                     )}
                   </>
                 )}
-                <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Plan price</Text>
-                  <Text style={styles.breakdownValue}>{fmt(upgradeQuote.gross)}</Text>
+                <View style={[styles.breakdownRow, breakdownDivider]}>
+                  <Text style={[styles.breakdownLabel, { color: colors.text }]}>
+                    Plan price
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {fmt(upgradeQuote.gross)}
+                  </Text>
                 </View>
                 {upgradeQuote.credit > 0 && (
-                  <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Unused-time credit</Text>
-                    <Text style={[styles.breakdownFee, { color: "#059669" }]}>
+                  <View style={[styles.breakdownRow, breakdownDivider]}>
+                    <Text style={[styles.breakdownLabel, { color: colors.text }]}>
+                      Unused-time credit
+                    </Text>
+                    <Text style={[styles.breakdownFee, { color: successColor }]}>
                       −{fmt(upgradeQuote.credit)}
                     </Text>
                   </View>
                 )}
-                <View
-                  style={[
-                    styles.breakdownRow,
-                    {
-                      borderTopWidth: 1,
-                      borderTopColor: colors.backgroundElement,
-                      paddingTop: 6,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.breakdownLabel, { fontWeight: "700" }]}>
+                <View style={[styles.breakdownRow, { paddingTop: 6 }]}>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: colors.text, fontWeight: "700" },
+                    ]}
+                  >
                     Amount due
                   </Text>
-                  <Text style={[styles.breakdownValue, { fontWeight: "700" }]}>
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.text, fontWeight: "700" },
+                    ]}
+                  >
                     {fmt(upgradeQuote.amount_due)}
                   </Text>
                 </View>
@@ -612,28 +670,66 @@ const BillingScreen = () => {
       {/* Transaction Fees */}
       <View style={styles.section}>
         {billableList.length > 0 && (
-          <View style={[styles.breakdownCard, { marginBottom: 10 }]}>
+          <View
+            style={[
+              styles.breakdownCard,
+              breakdownCardColors,
+              { marginBottom: 10 },
+            ]}
+          >
             <Text style={[styles.sectionTitle, { color: colors.text, fontSize: 13, marginBottom: 10 }]}>
               Fee Breakdown by Tier
             </Text>
-            {tierBreakdown.map((t) => (
-              <View key={t.label} style={styles.breakdownRow}>
-                <Text style={styles.breakdownLabel}>{t.label}</Text>
+            {tierBreakdown.map((t, index) => (
+              <View
+                key={t.label}
+                style={[
+                  styles.breakdownRow,
+                  index < tierBreakdown.length - 1 && breakdownDivider,
+                ]}
+              >
+                <Text style={[styles.breakdownLabel, { color: colors.text }]}>
+                  {t.label}
+                </Text>
                 <View style={styles.breakdownValues}>
-                  <Text style={styles.breakdownValue}>{t.count} sale(s)</Text>
-                  <Text style={styles.breakdownFee}>{fmt(t.fee)}</Text>
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {t.count} sale(s)
+                  </Text>
+                  <Text style={[styles.breakdownFee, { color: successColor }]}>
+                    {fmt(t.fee)}
+                  </Text>
                 </View>
               </View>
             ))}
             <View style={styles.breakdownRow}>
-              <Text style={[styles.breakdownLabel, { fontWeight: "700" }]}>
+              <Text
+                style={[
+                  styles.breakdownLabel,
+                  { color: colors.text, fontWeight: "700" },
+                ]}
+              >
                 Total
               </Text>
               <View style={styles.breakdownValues}>
-                <Text style={[styles.breakdownValue, { fontWeight: "700" }]}>
+                <Text
+                  style={[
+                    styles.breakdownValue,
+                    { color: colors.text, fontWeight: "700" },
+                  ]}
+                >
                   {billableList.length} sale(s)
                 </Text>
-                <Text style={[styles.breakdownFee, { fontWeight: "700" }]}>
+                <Text
+                  style={[
+                    styles.breakdownFee,
+                    { color: successColor, fontWeight: "700" },
+                  ]}
+                >
                   {fmt(
                     billableList.reduce(
                       (sum, b) => sum + (Number(b.transaction_fee) || 0),
@@ -653,34 +749,50 @@ const BillingScreen = () => {
             <Text style={styles.emptyText}>No billable transactions yet.</Text>
           </View>
         ) : (
-          billableList.map((item) => (
-            <View
-              key={item.id}
-              style={[styles.invCard, { backgroundColor: colors.card }]}
-            >
-              <View style={styles.invRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.invNumber, { color: colors.text }]}>
-                    Sale: {item.sale_id.slice(0, 8)}…
-                  </Text>
-                  <Text style={styles.invMeta}>
-                    {fmtDate(item.completed_at)} · {fmt(item.transaction_amount)}
-                  </Text>
-                </View>
-                <View style={styles.invAmounts}>
-                  <Text style={styles.invFee}>{fmt(item.transaction_fee)}</Text>
-                  <Text style={styles.invMeta}>
-                    {item.fee_label_snapshot ?? "Standard"}
-                  </Text>
+          <>
+            {latestBillables.map((item) => (
+              <View
+                key={item.id}
+                style={[styles.invCard, { backgroundColor: colors.card }]}
+              >
+                <View style={styles.invRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.invNumber, { color: colors.text }]}>
+                      Sale: {item.sale_id.slice(0, 8)}…
+                    </Text>
+                    <Text style={styles.invMeta}>
+                      {fmtDate(item.completed_at)} ·{" "}
+                      {fmt(item.transaction_amount)}
+                    </Text>
+                  </View>
+                  <View style={styles.invAmounts}>
+                    <Text style={styles.invFee}>
+                      {fmt(item.transaction_fee)}
+                    </Text>
+                    <Text style={styles.invMeta}>
+                      {item.fee_label_snapshot ?? "Standard"}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          ))
+            ))}
+            {billableList.length > latestBillables.length && (
+              <Text
+                style={[
+                  styles.invMeta,
+                  { textAlign: "center", paddingVertical: 4 },
+                ]}
+              >
+                Showing the latest {latestBillables.length} of{" "}
+                {billableList.length} transactions.
+              </Text>
+            )}
+          </>
         )}
       </View>
 
       {/* Transaction Fee Tiers */}
-      {!!feeTiers?.length && (
+      {feeBands.length > 0 && (
         <View style={[styles.section, { backgroundColor: colors.card }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Transaction Fee Tiers
@@ -688,35 +800,88 @@ const BillingScreen = () => {
           <Text style={[styles.invMeta, { marginBottom: 8 }]}>
             Fee per amount band, by plan
           </Text>
-          {Array.from(
-            new Map(
-              feeTiers.map((t) => [
-                `${t.minimum_amount}-${t.maximum_amount ?? "inf"}`,
-                t,
-              ])
-            ).values()
-          ).map((tier) => (
-            <View key={tier.id} style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>
-                {fmt(tier.minimum_amount)} –{" "}
-                {tier.maximum_amount ? fmt(tier.maximum_amount) : "above"}
-              </Text>
-              <View style={styles.breakdownValues}>
-                {(publicPlans ?? []).map((p) => {
-                  const fee = feeTiers.find(
-                    (f) =>
-                      f.plan_id === p.id &&
-                      f.minimum_amount === tier.minimum_amount
-                  );
-                  return (
-                    <Text key={p.id} style={styles.breakdownValue}>
-                      {p.name}: {fee ? fmt(fee.fee_amount) : "—"}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.feeTierScroll}
+          >
+            <View
+              style={{
+                width:
+                  FEE_TIER_LABEL_WIDTH + feePlans.length * FEE_TIER_COL_WIDTH,
+              }}
+            >
+              <View
+                style={[
+                  styles.feeTierHeaderRow,
+                  { borderBottomColor: colors.backgroundElement },
+                ]}
+              >
+                <View style={styles.feeTierLabelCell}>
+                  <Text
+                    style={[
+                      styles.feeTierHeaderText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Amount
+                  </Text>
+                </View>
+                {feePlans.map((p) => (
+                  <View key={p.id} style={styles.feeTierValueCell}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.feeTierHeaderText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {p.name}
                     </Text>
-                  );
-                })}
+                  </View>
+                ))}
               </View>
+              {feeBands.map((tier, index) => (
+                <View
+                  key={tier.id}
+                  style={[
+                    styles.feeTierRow,
+                    index < feeBands.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.backgroundElement,
+                    },
+                  ]}
+                >
+                  <View style={styles.feeTierLabelCell}>
+                    <Text
+                      style={[styles.breakdownLabel, { color: colors.text }]}
+                    >
+                      {fmt(tier.minimum_amount)} –{" "}
+                      {tier.maximum_amount
+                        ? fmt(tier.maximum_amount)
+                        : "above"}
+                    </Text>
+                  </View>
+                  {feePlans.map((p) => {
+                    const fee = feeTiers?.find(
+                      (f) =>
+                        f.plan_id === p.id &&
+                        f.minimum_amount === tier.minimum_amount
+                    );
+                    return (
+                      <View key={p.id} style={styles.feeTierValueCell}>
+                        <Text
+                          style={[styles.breakdownValue, { color: colors.text }]}
+                        >
+                          {fee ? fmt(fee.fee_amount) : "—"}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
-          ))}
+          </ScrollView>
         </View>
       )}
 
@@ -840,22 +1005,17 @@ const styles = StyleSheet.create({
   breakdownCard: {
     borderRadius: 10,
     padding: 12,
-    backgroundColor: "#f8fafc",
     borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
   breakdownRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0",
   },
   breakdownLabel: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#374151",
   },
   breakdownValues: {
     flexDirection: "row",
@@ -864,12 +1024,41 @@ const styles = StyleSheet.create({
   breakdownValue: {
     fontSize: 13,
     fontWeight: "500",
-    color: "#6b7280",
   },
   breakdownFee: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#059669",
+  },
+
+  /* Fee tiers — horizontally scrollable like Compare Stores */
+  feeTierScroll: {
+    paddingRight: 4,
+  },
+  feeTierHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  feeTierHeaderText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  feeTierRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 9,
+  },
+  feeTierLabelCell: {
+    width: FEE_TIER_LABEL_WIDTH,
+    paddingRight: 8,
+  },
+  feeTierValueCell: {
+    width: FEE_TIER_COL_WIDTH,
+    paddingLeft: 8,
+    alignItems: "flex-end",
   },
   input: {
     borderWidth: 1,
