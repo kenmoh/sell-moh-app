@@ -80,6 +80,7 @@ export default function AppBottomSheet({
       <BottomSheetScrollView
         showsVerticalScrollIndicator={false}
         scrollEnabled
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           width: "100%",
           paddingHorizontal: 16,
