@@ -71,16 +71,46 @@ const FILTER_ACTIONS: Record<Exclude<Filter, "all">, string[]> = {
   access: ["role_permissions_updated", "sessions_revoked"],
 };
 
+/** How many settled tip lines to show before collapsing the rest. */
+const MAX_TIP_LINES = 8;
+
 const money = (v: unknown) =>
   v !== undefined && v !== null
     ? `${activeSymbol()}${Number(v).toLocaleString()}`
     : "—";
+
+/** One settled tip line as recorded on a `tips_settled` audit entry. */
+interface TipLine {
+  tip_id: string;
+  sale_id: string;
+  sale_number: string | null;
+  sale_item_id: string | null;
+  product_name: string | null;
+  store_id: string | null;
+  extra: number;
+  qty: number;
+  amount: number;
+}
+
+const asRecord = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+
+/** Pull the per-tip breakdown out of a settlement audit payload. */
+function settledTipLines(d: Record<string, unknown>): TipLine[] {
+  const tips = d.tips;
+  if (!Array.isArray(tips)) return [];
+  return tips.filter((line): line is TipLine => asRecord(line) !== null);
+}
 
 interface ActionConfig {
   label: string;
   icon: string;
   color: string;
   rows?: (d: Record<string, unknown>) => [string, string][];
+  /** Extra per-line breakdown rendered under the detail rows. */
+  tipLines?: (d: Record<string, unknown>) => TipLine[];
 }
 
 const ACTION_CONFIG: Record<string, ActionConfig> = {
@@ -139,13 +169,17 @@ const ACTION_CONFIG: Record<string, ActionConfig> = {
       ["Cashier", String(d.cashier_name ?? d.cashier_id ?? "—")],
       ["Settled By", String(d.paid_by_name ?? d.paid_by ?? "—")],
       ["Amount", money(d.amount)],
-      ["Tip Lines", String(d.tip_count ?? "—")],
+      [
+        "Tip Lines",
+        String(d.tip_count ?? (Array.isArray(d.tips) ? d.tips.length : "—")),
+      ],
       [
         "Period",
         `${String(d.period_start ?? "—")} → ${String(d.period_end ?? "—")}`,
       ],
       ["Note", String(d.note ?? "—")],
     ],
+    tipLines: (d) => settledTipLines(d),
   },
   tax_remittance: {
     label: "Tax Remitted",
@@ -303,6 +337,7 @@ const TenantActivityLogs = () => {
       color: "#6b7280",
     };
     const details = item.details ?? {};
+    const tipLines = config.tipLines?.(details) ?? [];
     const actor =
       (item.user_id && nameById.get(item.user_id)) || "Someone";
 
@@ -348,6 +383,62 @@ const TenantActivityLogs = () => {
                 colors={colors}
               />
             ))}
+          </View>
+        )}
+
+        {tipLines.length > 0 && (
+          <View
+            style={[
+              styles.tipLinesContainer,
+              { borderTopColor: colors.backgroundElement },
+            ]}
+          >
+            <Text
+              style={[styles.tipLinesTitle, { color: colors.textSecondary }]}
+            >
+              SETTLED TIPS ({tipLines.length})
+            </Text>
+            {tipLines.slice(0, MAX_TIP_LINES).map((line, index) => (
+              <View
+                key={line.tip_id || `${line.sale_id}-${index}`}
+                style={[
+                  styles.tipLine,
+                  {
+                    borderBottomColor: colors.backgroundElement,
+                    borderBottomWidth:
+                      index < Math.min(tipLines.length, MAX_TIP_LINES) - 1
+                        ? StyleSheet.hairlineWidth
+                        : 0,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[styles.tipLineTitle, { color: colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {line.product_name || "—"}
+                  </Text>
+                  <Text
+                    style={[styles.tipLineMeta, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {line.sale_number ? `Sale ${line.sale_number}` : "Sale —"} ·
+                    Qty {line.qty}
+                  </Text>
+                </View>
+                <Text style={[styles.tipLineAmount, { color: colors.text }]}>
+                  {money(line.amount)}
+                </Text>
+              </View>
+            ))}
+            {tipLines.length > MAX_TIP_LINES && (
+              <Text
+                style={[styles.tipLineMeta, { color: colors.textSecondary }]}
+              >
+                +{tipLines.length - MAX_TIP_LINES} more
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -481,6 +572,27 @@ const styles = StyleSheet.create({
   },
   detailLabel: { fontSize: 13 },
   detailValue: { fontSize: 13, fontWeight: "500" },
+  tipLinesContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 2,
+  },
+  tipLinesTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  tipLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 7,
+  },
+  tipLineTitle: { fontSize: 13, fontWeight: "500" },
+  tipLineMeta: { fontSize: 11, marginTop: 2 },
+  tipLineAmount: { fontSize: 13, fontWeight: "600" },
   emptyContainer: {
     flex: 1,
     alignItems: "center",
