@@ -326,10 +326,14 @@ const BillingScreen = () => {
             Next billing: {fmtDate(sub.next_billing_date)}
           </Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Accrued debt: {fmt(pendingBalance)}
+            Transaction debt: {fmt(pendingBalance)}
           </Text>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Debt cap: {fmt(sub.debt_cap)}
+            Transaction debt cap: {fmt(sub.debt_cap)}
+          </Text>
+          <Text style={styles.meta}>
+            Transaction fees still apply to sales. Wallet funds pay fees first;
+            unpaid fees add to transaction debt up to its cap.
           </Text>
           <View style={[styles.linkRow, { marginTop: 8 }]}>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -342,6 +346,10 @@ const BillingScreen = () => {
               />
             </Host>
           </View>
+          <Text style={styles.meta}>
+            At monthly billing, auto debit pays the subscription invoice first.
+            If your wallet covers it, any remainder reduces transaction debt.
+          </Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
@@ -383,20 +391,22 @@ const BillingScreen = () => {
             >
               <Lucide name="alert-circle" size={14} color="#DC2626" />
               <Text style={[styles.linkText, { color: "#DC2626" }]}>
-                {linkMutation.isPending ? "Creating link…" : "Clear Debt"}
+                {linkMutation.isPending
+                  ? "Creating link…"
+                  : "Pay Transaction Debt"}
               </Text>
             </Pressable>
           )}
         </View>
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
-          <Text style={styles.label}>Outstanding</Text>
+          <Text style={styles.label}>Subscription Due</Text>
           <Text style={[styles.valueBig, { color: "#DC2626" }]}>
             {fmt(unpaidTotal)}
           </Text>
           <Text style={styles.meta}>
             {invList.filter((i) => i.status === "issued").length} unpaid
-            invoice(s)
+            subscription invoice(s)
           </Text>
         </View>
       </View>
