@@ -16,14 +16,15 @@ import {
 } from "@/api/billing";
 import { Button } from "@/components/button";
 import AppTextInput from "@/components/text-input";
+import { Colors } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
-import { Host, Switch } from "@expo/ui";
 import { formatMoney } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-context";
-import { Colors } from "@/constants/theme";
+import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -35,7 +36,6 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Same column widths as the Compare Stores table so both fee tables scroll
@@ -77,34 +77,22 @@ const BillingScreen = () => {
     queryFn: fetchPublicPlans,
   });
 
-  const {
-    data: invoices,
-    isError: invError,
-  } = useQuery({
+  const { data: invoices, isError: invError } = useQuery({
     queryKey: ["billing-invoices"],
     queryFn: fetchInvoices,
   });
 
-  const {
-    data: wallet,
-    isError: walletError,
-  } = useQuery({
+  const { data: wallet, isError: walletError } = useQuery({
     queryKey: ["billing-wallet"],
     queryFn: fetchWallet,
   });
 
-  const {
-    data: walletTxns,
-    isError: txnsError,
-  } = useQuery({
+  const { data: walletTxns, isError: txnsError } = useQuery({
     queryKey: ["billing-wallet-transactions"],
     queryFn: fetchWalletTransactions,
   });
 
-  const {
-    data: billables,
-    isError: billablesError,
-  } = useQuery({
+  const { data: billables, isError: billablesError } = useQuery({
     queryKey: ["billing-billable-transactions"],
     queryFn: fetchBillableTransactions,
   });
@@ -120,9 +108,14 @@ const BillingScreen = () => {
   const changePlanMutation = useMutation({
     mutationFn: (slug: string) => changePlan({ plan_slug: slug }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-subscription"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
-      toast.success("Plan change scheduled", "Takes effect next billing period");
+      toast.success(
+        "Plan change scheduled",
+        "Takes effect next billing period",
+      );
     },
     onError: (error: any) =>
       toast.error("Couldn't change plan", error?.message),
@@ -150,15 +143,20 @@ const BillingScreen = () => {
   const autoDebitMutation = useMutation({
     mutationFn: (enabled: boolean) => setAutoDebit(enabled),
     onSuccess: (_data, enabled) => {
-      void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-subscription"],
+      });
       toast.success("Auto debit", enabled ? "Enabled" : "Disabled");
     },
-    onError: (error: any) => toast.error("Couldn't update auto debit", error.message),
+    onError: (error: any) =>
+      toast.error("Couldn't update auto debit", error.message),
   });
 
   const [selectedPlan, setSelectedPlan] = useState("");
   const [fundAmount, setFundAmount] = useState("");
-  const [upgradeInterval, setUpgradeInterval] = useState<"monthly" | "annual">("monthly");
+  const [upgradeInterval, setUpgradeInterval] = useState<"monthly" | "annual">(
+    "monthly",
+  );
 
   const { data: upgradeQuote } = useQuery({
     queryKey: ["upgrade-quote", selectedPlan, upgradeInterval],
@@ -170,16 +168,24 @@ const BillingScreen = () => {
     mutationFn: (method: "wallet" | "gateway") =>
       payUpgrade(selectedPlan, upgradeInterval, method),
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-subscription"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
       void queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       if (result.status === "pending" && result.link) {
         void Linking.openURL(result.link);
-        toast.info("Payment opened", "Your plan activates once payment is confirmed");
+        toast.info(
+          "Payment opened",
+          "Your plan activates once payment is confirmed",
+        );
       } else if (result.status === "completed") {
         toast.success("Plan upgraded", `Paid ${fmt(result.amount)}`);
       } else {
-        toast.success("Plan change scheduled", "Takes effect next billing period");
+        toast.success(
+          "Plan change scheduled",
+          "Takes effect next billing period",
+        );
       }
       setSelectedPlan("");
     },
@@ -210,8 +216,8 @@ const BillingScreen = () => {
           feeTiers.map((t) => [
             `${t.minimum_amount}-${t.maximum_amount ?? "inf"}`,
             t,
-          ])
-        ).values()
+          ]),
+        ).values(),
       )
     : [];
   const successColor = isDark ? "#34D399" : "#059669";
@@ -225,7 +231,10 @@ const BillingScreen = () => {
   };
 
   const tierBreakdown = billableList.reduce(
-    (acc: { label: string; count: number; amount: number; fee: number }[], b) => {
+    (
+      acc: { label: string; count: number; amount: number; fee: number }[],
+      b,
+    ) => {
       const label = b.fee_label_snapshot ?? "Standard";
       const existing = acc.find((t) => t.label === label);
       if (existing) {
@@ -242,20 +251,26 @@ const BillingScreen = () => {
       }
       return acc;
     },
-    []
+    [],
   );
 
   const retry = () => {
     void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
     void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
     void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
-    void queryClient.invalidateQueries({ queryKey: ["billing-wallet-transactions"] });
-    void queryClient.invalidateQueries({ queryKey: ["billing-billable-transactions"] });
+    void queryClient.invalidateQueries({
+      queryKey: ["billing-wallet-transactions"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["billing-billable-transactions"],
+    });
   };
 
   if (subError || invError || walletError || txnsError || billablesError) {
     return (
-      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+      <View
+        style={[styles.stateScreen, { backgroundColor: colors.background }]}
+      >
         <Stack.Screen options={{ title: "Billing", headerShown: true }} />
         <Text style={[styles.stateTitle, { color: colors.text }]}>
           Couldn&apos;t load billing
@@ -270,7 +285,9 @@ const BillingScreen = () => {
 
   if (subPending) {
     return (
-      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+      <View
+        style={[styles.stateScreen, { backgroundColor: colors.background }]}
+      >
         <Stack.Screen options={{ title: "Billing", headerShown: true }} />
         <ActivityIndicator size="large" color={colors.buttonPrimary} />
       </View>
@@ -279,7 +296,9 @@ const BillingScreen = () => {
 
   if (!sub) {
     return (
-      <View style={[styles.stateScreen, { backgroundColor: colors.background }]}>
+      <View
+        style={[styles.stateScreen, { backgroundColor: colors.background }]}
+      >
         <Stack.Screen options={{ title: "Billing", headerShown: true }} />
         <Text style={[styles.stateTitle, { color: colors.text }]}>
           No subscription found
@@ -294,13 +313,16 @@ const BillingScreen = () => {
 
   const unpaidTotal = invList
     .filter((i: BillingInvoice) => i.status !== "paid")
-    .reduce((sum: number, i: BillingInvoice) => sum + (Number(i.amount_due) || 0), 0);
+    .reduce(
+      (sum: number, i: BillingInvoice) => sum + (Number(i.amount_due) || 0),
+      0,
+    );
 
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={{
-        paddingHorizontal: 16,
+        paddingHorizontal: 10,
         paddingBottom: insets.bottom + 24,
       }}
     >
@@ -315,7 +337,9 @@ const BillingScreen = () => {
       <View style={styles.row}>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <Text style={styles.label}>Subscription</Text>
-          <Text style={[styles.value, { color: colors.text }]}>{sub.status}</Text>
+          <Text style={[styles.value, { color: colors.text }]}>
+            {sub.status}
+          </Text>
           <Text style={styles.meta}>
             Plan:{" "}
             {publicPlans?.find((p) => p.id === sub?.plan_id)?.name ??
@@ -354,7 +378,9 @@ const BillingScreen = () => {
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <Text style={styles.label}>Wallet Balance</Text>
-          <Text style={[styles.valueBig, { color: colors.text }]}>{fmt(wallet?.balance ?? 0)}</Text>
+          <Text style={[styles.valueBig, { color: colors.text }]}>
+            {fmt(wallet?.balance ?? 0)}
+          </Text>
           <Text style={styles.meta}>
             {wallet ? (wallet.currency ?? currency) : "No wallet yet"}
           </Text>
@@ -444,7 +470,9 @@ const BillingScreen = () => {
                   <Text style={[styles.planName, { color: colors.text }]}>
                     {plan.name}
                   </Text>
-                  <Text style={[styles.planPrice, { color: colors.textSecondary }]}>
+                  <Text
+                    style={[styles.planPrice, { color: colors.textSecondary }]}
+                  >
                     {fmt(plan.monthly_price)}/mo
                   </Text>
                 </Pressable>
@@ -521,11 +549,16 @@ const BillingScreen = () => {
                     {upgradeQuote.discount_amount > 0 && (
                       <View style={[styles.breakdownRow, breakdownDivider]}>
                         <Text
-                          style={[styles.breakdownLabel, { color: colors.text }]}
+                          style={[
+                            styles.breakdownLabel,
+                            { color: colors.text },
+                          ]}
                         >
                           Annual discount ({upgradeQuote.discount_pct}%)
                         </Text>
-                        <Text style={[styles.breakdownFee, { color: successColor }]}>
+                        <Text
+                          style={[styles.breakdownFee, { color: successColor }]}
+                        >
                           −{fmt(upgradeQuote.discount_amount)}
                         </Text>
                       </View>
@@ -547,10 +580,14 @@ const BillingScreen = () => {
                 </View>
                 {upgradeQuote.credit > 0 && (
                   <View style={[styles.breakdownRow, breakdownDivider]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.text }]}>
+                    <Text
+                      style={[styles.breakdownLabel, { color: colors.text }]}
+                    >
                       Unused-time credit
                     </Text>
-                    <Text style={[styles.breakdownFee, { color: successColor }]}>
+                    <Text
+                      style={[styles.breakdownFee, { color: successColor }]}
+                    >
                       −{fmt(upgradeQuote.credit)}
                     </Text>
                   </View>
@@ -601,7 +638,9 @@ const BillingScreen = () => {
                   style={styles.button}
                 >
                   <Text style={styles.buttonText}>
-                    {upgradeMutation.isPending ? "Processing…" : "Pay with card"}
+                    {upgradeMutation.isPending
+                      ? "Processing…"
+                      : "Pay with card"}
                   </Text>
                 </Pressable>
               </View>
@@ -612,7 +651,10 @@ const BillingScreen = () => {
         <Pressable
           onPress={() => changePlanMutation.mutate(selectedPlan)}
           disabled={changePlanMutation.isPending || !selectedPlan}
-          style={[styles.button, { marginTop: 10, backgroundColor: "transparent" }]}
+          style={[
+            styles.button,
+            { marginTop: 10, backgroundColor: "transparent" },
+          ]}
         >
           <Text style={[styles.buttonText, { color: colors.textSecondary }]}>
             {changePlanMutation.isPending
@@ -687,7 +729,12 @@ const BillingScreen = () => {
               { marginBottom: 10 },
             ]}
           >
-            <Text style={[styles.sectionTitle, { color: colors.text, fontSize: 13, marginBottom: 10 }]}>
+            <Text
+              style={[
+                styles.sectionTitle,
+                { color: colors.text, fontSize: 13, marginBottom: 10 },
+              ]}
+            >
               Fee Breakdown by Tier
             </Text>
             {tierBreakdown.map((t, index) => (
@@ -743,8 +790,8 @@ const BillingScreen = () => {
                   {fmt(
                     billableList.reduce(
                       (sum, b) => sum + (Number(b.transaction_fee) || 0),
-                      0
-                    )
+                      0,
+                    ),
                   )}
                 </Text>
               </View>
@@ -867,21 +914,22 @@ const BillingScreen = () => {
                       style={[styles.breakdownLabel, { color: colors.text }]}
                     >
                       {fmt(tier.minimum_amount)} –{" "}
-                      {tier.maximum_amount
-                        ? fmt(tier.maximum_amount)
-                        : "above"}
+                      {tier.maximum_amount ? fmt(tier.maximum_amount) : "above"}
                     </Text>
                   </View>
                   {feePlans.map((p) => {
                     const fee = feeTiers?.find(
                       (f) =>
                         f.plan_id === p.id &&
-                        f.minimum_amount === tier.minimum_amount
+                        f.minimum_amount === tier.minimum_amount,
                     );
                     return (
                       <View key={p.id} style={styles.feeTierValueCell}>
                         <Text
-                          style={[styles.breakdownValue, { color: colors.text }]}
+                          style={[
+                            styles.breakdownValue,
+                            { color: colors.text },
+                          ]}
                         >
                           {fee ? fmt(fee.fee_amount) : "—"}
                         </Text>
