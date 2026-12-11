@@ -44,7 +44,7 @@ export default function MyTipsScreen() {
   const colors = Colors[scheme === "dark" ? "dark" : "light"];
   const { currency } = useCurrency();
   const cashierId = user?.user_id ?? "";
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const { data: businessSettings } = useQuery({
     queryKey: ["business-settings"],
@@ -186,9 +186,22 @@ export default function MyTipsScreen() {
               {unsettledCount} pending tip line{unsettledCount === 1 ? "" : "s"}.
             </Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: colors.backgroundElement }]}>
-            <Text style={[styles.badgeText, { color: colors.text }]}>
-              {summary?.settled_count ?? 0} settled
+          <View style={{ alignItems: "flex-end" }}>
+            <View style={[styles.badge, { backgroundColor: colors.backgroundElement }]}>
+              <Text style={[styles.badgeText, { color: colors.text }]}>
+                {summary?.settled_count ?? 0} settled
+              </Text>
+            </View>
+            <Text
+              style={[
+                styles.hint,
+                { color: colors.textSecondary, marginTop: 4 },
+              ]}
+            >
+              {formatMoney(summary?.settled_amount ?? 0, currency, {
+                decimals: 2,
+              })}{" "}
+              paid out
             </Text>
           </View>
         </View>

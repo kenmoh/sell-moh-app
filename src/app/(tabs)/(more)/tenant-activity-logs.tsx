@@ -21,6 +21,7 @@ const TENANT_ACTIONS = [
   "cart_void_approved",
   "cart_cleared",
   "cart_item_deleted",
+  "tips_settled",
   "tax_remittance",
   "receivable_created",
   "ar_payment_received",
@@ -60,6 +61,7 @@ const FILTER_ACTIONS: Record<Exclude<Filter, "all">, string[]> = {
     "payable_created",
     "ap_payment_recorded",
     "tax_remittance",
+    "tips_settled",
   ],
   corrections: [
     "receivable_store_corrected",
@@ -127,6 +129,22 @@ const ACTION_CONFIG: Record<string, ActionConfig> = {
     rows: (d) => [
       ["Product", String(d.product_name ?? d.product_id ?? "—")],
       ["Quantity", String(d.qty ?? "—")],
+    ],
+  },
+  tips_settled: {
+    label: "Tips Settled",
+    icon: "hand-coins",
+    color: "#10b981",
+    rows: (d) => [
+      ["Cashier", String(d.cashier_name ?? d.cashier_id ?? "—")],
+      ["Settled By", String(d.paid_by_name ?? d.paid_by ?? "—")],
+      ["Amount", money(d.amount)],
+      ["Tip Lines", String(d.tip_count ?? "—")],
+      [
+        "Period",
+        `${String(d.period_start ?? "—")} → ${String(d.period_end ?? "—")}`,
+      ],
+      ["Note", String(d.note ?? "—")],
     ],
   },
   tax_remittance: {
