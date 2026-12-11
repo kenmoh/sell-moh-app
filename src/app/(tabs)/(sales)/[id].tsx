@@ -1,11 +1,17 @@
 import { activeSymbol } from "@/lib/currency";
+import { fetchBusinessSettings } from "@/api/business";
 import { getSaleById, returnSale, voidSale } from "@/api/sales";
+import { fetchTenantStores } from "@/api/store";
 import { Colors, type ColorPalette } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
+import { buildReceiptHtml } from "@/lib/receipt-html";
+import type { ReceiptData } from "@/types/payments";
 import Printer from "@expo/material-symbols/print.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Print from "expo-print";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -99,6 +105,16 @@ const OrderDetails = () => {
     queryKey: ["sale-detail", id],
     queryFn: () => getSaleById(id!),
     enabled: !!id,
+  });
+
+  const { data: business } = useQuery({
+    queryKey: ["business-settings"],
+    queryFn: fetchBusinessSettings,
+  });
+
+  const { data: stores = [] } = useQuery({
+    queryKey: ["stores"],
+    queryFn: fetchTenantStores,
   });
 
   const openVoidReceipt = (s: NonNullable<typeof sale>) => {
@@ -208,6 +224,49 @@ const OrderDetails = () => {
     ]);
   };
 
+  const handlePrint = useCallback(() => {
+    if (!sale) return;
+
+    const store = stores.find((s) => s.id === sale.store_id);
+
+    const receipt: ReceiptData = {
+      receipt_number: sale.sale_number,
+      business_name: business?.name ?? "",
+      business_phone: business?.phone ?? "",
+      business_address: business?.address ?? "",
+      logo_url: business?.logo_url ?? "",
+      store_name: store?.name ?? "",
+      store_address: store?.address ?? "",
+      sale_number: sale.sale_number,
+      created_at: sale.created_at ?? new Date().toISOString(),
+      customer_name: sale.customer_name ?? null,
+      items: (sale.items ?? []).map((item) => {
+        const discountPct = item.discount ?? 0;
+        const gross = (item.unit_price + (item.extra ?? 0)) * item.qty;
+        return {
+          product_name: item.product_name,
+          qty: item.qty,
+          unit_price: item.unit_price,
+          discount_pct: discountPct,
+          tax_rate: item.tax_rate ?? null,
+          line_total: gross * (1 - discountPct / 100),
+        };
+      }),
+      subtotal: sale.subtotal ?? sale.total,
+      discount: sale.discount ?? 0,
+      tax: sale.tax ?? 0,
+      tax_breakdown: sale.tax_breakdown ?? [],
+      total: sale.total,
+      amount_paid: sale.amount_paid,
+      payment_method: getPaymentMethod(sale.payment_methods).toLowerCase(),
+      is_void: sale.status === "voided",
+    };
+
+    Print.printAsync({ html: buildReceiptHtml(receipt) }).catch(() =>
+      toast.error("Could not print this receipt"),
+    );
+  }, [sale, stores, business, toast]);
+
   if (isLoading) {
     return (
       <View
@@ -248,7 +307,7 @@ const OrderDetails = () => {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon={process.env.EXPO_OS === "ios" ? "printer.fill" : Printer}
-          onPress={() => console.log("Printing")}
+          onPress={handlePrint}
         />
       </Stack.Toolbar>
       <ScrollView

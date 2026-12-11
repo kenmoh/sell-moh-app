@@ -2134,7 +2134,7 @@ const styles = StyleSheet.create({
   voidCancelBtn: {
     flex: 1,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
     paddingVertical: 12,
     alignItems: "center",
   },

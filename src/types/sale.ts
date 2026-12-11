@@ -34,6 +34,7 @@ export interface SaleDetail {
   status: string;
   customer_name: string | null;
   customer_phone: string | null;
+  store_id?: string | null;
   subtotal: number;
   discount: number;
   tax: number;
