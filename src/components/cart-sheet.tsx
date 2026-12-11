@@ -1026,8 +1026,10 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const removeItemFromCart = useCartStore((s) => s.removeItemFromCart);
   const clearCartById = useCartStore((s) => s.clearCartById);
   const removeCart = useCartStore((s) => s.removeCart);
-  const createLocalCart = useCartStore((s) => s.createLocalCart);
-  const deleteLocalCart = useCartStore((s) => s.deleteLocalCart);
+  // Local (offline) carts are disabled for now. Their store methods are
+  // commented out in use-cart-store.ts; no cart is created or persisted here.
+  // const createLocalCart = useCartStore((s) => s.createLocalCart);
+  // const deleteLocalCart = useCartStore((s) => s.deleteLocalCart);
   const updateItemExtra = useCartStore((s) => s.updateItemExtra);
   const setCartCoupon = useCartStore((s) => s.setCartCoupon);
   const clearCartCoupon = useCartStore((s) => s.clearCartCoupon);
@@ -1475,7 +1477,6 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       const item = items.find((i) => i.product.id === productId);
       const extra = effectivePrice - (item?.product.price ?? 0);
       updateItemExtra(cartId, productId, extra);
-      void useCartStore.getState().saveLocalCart(cartId);
     },
     [items, updateItemExtra],
   );

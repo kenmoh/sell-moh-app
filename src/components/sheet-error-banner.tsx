@@ -21,13 +21,19 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native"
  * Errors only. A success raised mid-sheet ("Saved") does not need to interrupt,
  * and leaving it to the app-level toast keeps the sheet uncluttered.
  */
-export default function SheetErrorBanner() {
-  const { toasts, dismissToast } = useToastContext();
+export default function SheetErrorBanner({ sheetId }: { sheetId: string }) {
+  const { toasts, dismissToast, sheetStack } = useToastContext();
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const colors: ColorPalette = Colors[isDark ? "dark" : "light"];
 
-  const latest = [...toasts].reverse().find((toast) => toast.type === "error");
+  // Sheets can stack (the cart sheet stays mounted while the void-PIN sheet
+  // opens), and every visible sheet would otherwise render the same error.
+  // Only the sheet on top owns the banner.
+  const isTopSheet = sheetStack[sheetStack.length - 1] === sheetId;
+  const latest = isTopSheet
+    ? [...toasts].reverse().find((toast) => toast.type === "error")
+    : undefined;
 
   useEffect(() => {
     if (!latest?.timeout || latest.timeout <= 0) return;

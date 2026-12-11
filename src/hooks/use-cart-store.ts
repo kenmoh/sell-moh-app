@@ -1,6 +1,8 @@
 import { Product } from "@/types/product-types";
 import { create } from "zustand";
-import { localCartRepo } from "@/database/repositories/local-cart.repo";
+// Local (offline) carts are disabled for now. The repository is left in place
+// so this can be re-enabled without rebuilding the persistence layer.
+// import { localCartRepo } from "@/database/repositories/local-cart.repo";
 
 export interface CartItem {
   product: Product;
@@ -49,10 +51,11 @@ interface CartState {
   removeCart: (cartId: string) => void;
   setCartCoupon: (cartId: string, code: string | null, discountAmount?: number) => void;
   clearCartCoupon: (cartId: string) => void;
-  createLocalCart: (name?: string, storeId?: string) => string;
-  saveLocalCart: (cartId: string) => Promise<void>;
-  loadLocalCart: (cartId: string) => Promise<void>;
-  deleteLocalCart: (cartId: string) => Promise<void>;
+  // Local (offline) carts are disabled for now.
+  // createLocalCart: (name?: string, storeId?: string) => string;
+  // saveLocalCart: (cartId: string) => Promise<void>;
+  // loadLocalCart: (cartId: string) => Promise<void>;
+  // deleteLocalCart: (cartId: string) => Promise<void>;
   addItem: (product: Product, quantity?: number, itemId?: string, extra?: number) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -221,6 +224,7 @@ const useCartStore = create<CartState>((set, get) => ({
       ),
     })),
 
+  /* Local (offline) carts are disabled for now.
   createLocalCart: (name?, storeId?) => {
     const id = `local-${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const cartName = name || `Offline Sale ${Math.floor(Math.random() * 1000)}`;
@@ -293,6 +297,7 @@ const useCartStore = create<CartState>((set, get) => ({
     removeCart(cartId);
     await localCartRepo.deleteCart(cartId);
   },
+  */
 
   addItem: (product, quantity, itemId, extra) => {
     const { activeCartId, addItemToCart } = get();

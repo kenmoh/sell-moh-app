@@ -2,12 +2,13 @@ import { fetchMe, setAutoCreateCart } from "@/api/auth";
 import LinkItem from "@/components/link-item";
 import MoreCard from "@/components/MoreCard";
 import { Colors } from "@/constants/theme";
+import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/lib/ctx";
 import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -22,39 +23,75 @@ const More = () => {
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? "light"];
   const { signOut, user, updateUser } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  // The switch reads this while a toggle is in flight, so a late/stale
+  // /auth/me response cannot pull it back to the previous value.
+  const [autoCartOverride, setAutoCartOverride] = useState<boolean | null>(null);
   const isTenantOwner =
     user?.roles?.includes("owner") ??
     user?.role.split(",").some((role) => role.trim().toLowerCase() === "owner");
 
-  const { mutate: setAutoCart } = useMutation({
+  const { mutate: setAutoCart, isPending: isSavingAutoCart } = useMutation({
     mutationFn: setAutoCreateCart,
     // Send the state the cashier chose, not a toggle: a stale stored user or
     // a retried request must not flip the flag back off.
     onMutate: async (enabled) => {
-      if (!user) return;
-      const prev = { ...user };
-      updateUser({ ...user, auto_create_cart: enabled });
-      return { prev };
+      const previousUser = user ? { ...user } : null;
+      const previousMe = queryClient.getQueryData<any>(["me"]);
+      setAutoCartOverride(enabled);
+      if (user) updateUser({ ...user, auto_create_cart: enabled });
+      // Keep the cached server copy in step with the optimistic value. Without
+      // this the reconciliation effect below reads the pre-toggle value and
+      // immediately flips the switch back.
+      queryClient.setQueryData<any>(["me"], (old: any) =>
+        old ? { ...old, auto_create_cart: enabled } : old,
+      );
+      return { previousUser, previousMe };
     },
-    onError: (_err, _enabled, context) => {
-      if (context?.prev) updateUser(context.prev);
+    onError: (error, _enabled, context) => {
+      setAutoCartOverride(null);
+      if (context?.previousUser) updateUser(context.previousUser);
+      if (context?.previousMe !== undefined) {
+        queryClient.setQueryData(["me"], context.previousMe);
+      }
+      toast.error("Couldn't update setting", error.message);
+    },
+    onSuccess: (data) => {
+      setAutoCartOverride(data.auto_create_cart);
+      if (user) {
+        updateUser({ ...user, auto_create_cart: data.auto_create_cart });
+      }
+      queryClient.setQueryData<any>(["me"], (old: any) =>
+        old ? { ...old, auto_create_cart: data.auto_create_cart } : old,
+      );
     },
   });
 
   // The stored session can be older than the server (the flag was added
   // later, or changed on another device), so reconcile it when this screen
   // opens instead of showing a switch that lies about the saved value.
+  //
+  // Only reconcile when the fetched copy changes. Depending on `user` here
+  // made every optimistic toggle look like a mismatch against the still-stale
+  // `me`, so the effect reverted the switch the moment it moved.
   const { data: me } = useQuery({
     queryKey: ["me"],
     queryFn: fetchMe,
     staleTime: 30 * 1000,
   });
+  const lastSyncedMe = useRef<any>(null);
   useEffect(() => {
-    if (!me || !user) return;
+    if (!me || !user || isSavingAutoCart) return;
+    // A toggle made on this screen wins over anything the server copy says
+    // until the screen is left, even if a fetch was already in flight.
+    if (autoCartOverride !== null) return;
+    if (lastSyncedMe.current === me) return;
+    lastSyncedMe.current = me;
     if (me.auto_create_cart !== user.auto_create_cart) {
       updateUser({ ...user, ...me });
     }
-  }, [me, user, updateUser]);
+  }, [me, user, isSavingAutoCart, autoCartOverride, updateUser]);
 
   return (
     <ScrollView
@@ -149,7 +186,13 @@ const More = () => {
           </View>
           <Host matchContents>
             <Switch
-              value={user?.auto_create_cart ?? false}
+              disabled={isSavingAutoCart}
+              value={
+                autoCartOverride ??
+                me?.auto_create_cart ??
+                user?.auto_create_cart ??
+                false
+              }
               onValueChange={(enabled) => setAutoCart(enabled)}
             />
           </Host>

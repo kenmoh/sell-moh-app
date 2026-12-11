@@ -16,7 +16,6 @@ import { usePendingPayments } from "@/hooks/usePendingPayments";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/lib/ctx";
 import { useActiveStore } from "@/lib/store-context";
-import { isOnline } from "@/sync/engine";
 import { Product } from "@/types/product-types";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -302,19 +301,28 @@ const POSScreen = () => {
             cartQuantity={cartQuantities[item.id] ?? 0}
               onPress={async () => {
                 const state = useCartStore.getState();
-                let cartId = state.activeCartId;
-                if (!cartId) {
-                  cartId = state.createLocalCart("Offline Sale", activeStoreId || undefined);
-                }
-                const offline = !(await isOnline());
-                if (cartId.startsWith("local-") || offline) {
-                  state.addItem(item, 1, undefined, 0);
-                  void state.saveLocalCart(cartId);
+                const cartId = state.activeCartId;
+                // Local (offline) carts are disabled for now. Every sale must
+                // use a server cart so checkout can price and record it.
+                if (!cartId || cartId.startsWith("local-")) {
+                  toast.action(
+                    "No Cart Active",
+                    "Create a cart first before adding products.",
+                    [
+                      {
+                        label: "Create Cart",
+                        onPress: () => setNewCartSheetVisible(true),
+                      },
+                      { label: "Dismiss", onPress: () => {} },
+                    ],
+                    "warning",
+                  );
                   return;
                 }
                 addToCart(cartId, { product_id: item.id })
                   .then((res) => {
-                    state.addItem(
+                    state.addItemToCart(
+                      cartId,
                       {
                         ...item,
                         public_id: item.public_id ?? res.product_public_id,
@@ -322,9 +330,13 @@ const POSScreen = () => {
                       1,
                       res.id,
                     );
-                    void state.saveLocalCart(cartId);
                   })
-                  .catch(() => {});
+                  .catch((error) => {
+                    toast.error(
+                      "Couldn't add item",
+                      error?.message ?? "Please try again.",
+                    );
+                  });
               }}
           />
         )}

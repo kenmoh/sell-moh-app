@@ -5,8 +5,16 @@ import { useToastContext } from "@/lib/toast-context";
 import ToastItem from "./toast";
 
 export const ToastContainer: React.FC = () => {
-  const { toasts, dismissToast } = useToastContext();
-  const visibleToasts = toasts.filter((toast) => !toast.sheetOnly);
+  const { toasts, dismissToast, sheetStack } = useToastContext();
+  const sheetHasBanner = sheetStack.length > 0;
+  const visibleToasts = toasts.filter((toast) => {
+    if (toast.sheetOnly) return false;
+    // A visible sheet renders errors in its own window (SheetErrorBanner).
+    // Rendering the same error here too is what produced the duplicate
+    // danger-banner + normal-toast pair.
+    if (sheetHasBanner && toast.type === "error") return false;
+    return true;
+  });
 
   if (visibleToasts.length === 0) return null;
 

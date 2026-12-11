@@ -1,11 +1,12 @@
 import SheetErrorBanner from "@/components/sheet-error-banner";
 import { Colors } from "@/constants/theme";
+import { useToastContext } from "@/lib/toast-context";
 import {
   BottomSheet,
   BottomSheetMethods,
   BottomSheetScrollView,
 } from "@expo/ui/community/bottom-sheet";
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useEffect, useId, useRef } from "react";
 import { Dimensions, useColorScheme } from "react-native";
 
 /**
@@ -41,6 +42,16 @@ export default function AppBottomSheet({
   const scheme = useColorScheme();
   const colors = Colors[scheme === "dark" ? "dark" : "light"];
   const internalRef = useRef<BottomSheetMethods>(null);
+  const sheetId = useId();
+  const { openSheet, closeSheet } = useToastContext();
+
+  // Tell the toast layer this sheet is on screen so it can leave error
+  // messages to SheetErrorBanner instead of also drawing them at app level.
+  useEffect(() => {
+    if (!visible) return;
+    openSheet(sheetId);
+    return () => closeSheet(sheetId);
+  }, [visible, sheetId, openSheet, closeSheet]);
 
   const windowHeight = Dimensions.get("window").height;
   const snapPointsInPixels = snapPoints.map((point) => {
@@ -81,7 +92,7 @@ export default function AppBottomSheet({
       >
         {children}
       </BottomSheetScrollView>
-      {visible && <SheetErrorBanner />}
+      {visible && <SheetErrorBanner sheetId={sheetId} />}
     </BottomSheet>
   );
 }
