@@ -9,15 +9,11 @@ import SearchInput from "@/components/search-input";
 import StoreSwitcher from "@/components/store-switcher";
 import { ColorPalette, Colors } from "@/constants/theme";
 import { useActiveStore } from "@/lib/store-context";
+import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
-import React, {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { router, Stack } from "expo-router";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -211,7 +207,9 @@ const CategoryFilter: React.FC<{
         key={cat.id}
         label={cat.name}
         active={cat.id === activeCategory}
-        onPress={() => onSelectCategory(cat.id === activeCategory ? "" : cat.id)}
+        onPress={() =>
+          onSelectCategory(cat.id === activeCategory ? "" : cat.id)
+        }
         color="#2563eb"
       />
     ))}
@@ -410,6 +408,12 @@ const InventoryScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={() => router.push("/(more)/inventory/add-product")}
+        />
+      </Stack.Toolbar>
       <FlatList
         ref={flatListRef}
         data={flatListData}
@@ -423,15 +427,17 @@ const InventoryScreen = () => {
         }
         onEndReachedThreshold={0.5}
         refreshing={isRefetching}
-        onRefresh={() => { refetch(); }}
+        onRefresh={() => {
+          refetch();
+        }}
         ListHeaderComponent={
           <View style={{ backgroundColor: colors.background }}>
-            <HeaderNav
+            {/* <HeaderNav
               totalCount={totalItems}
               colors={colors}
               insetsTop={insets.top}
               activeStoreId={activeStoreId}
-            />
+            /> */}
             <InventoryStats
               totalItems={totalItems}
               lowStockCount={lowStockCount}

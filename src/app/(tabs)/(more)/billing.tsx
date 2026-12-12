@@ -204,6 +204,12 @@ const BillingScreen = () => {
 
   const invList = invoices ?? [];
   const walletList = walletTxns ?? [];
+  const latestWalletTransactions = [...walletList]
+    .sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    )
+    .slice(0, 10);
   const billableList = billables ?? [];
   // The fee list is a long tail; only the most recent sales are useful here.
   const latestBillables = [...billableList]
@@ -334,49 +340,14 @@ const BillingScreen = () => {
       />
 
       {/* Summary Cards */}
-      <View style={styles.row}>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
-          <Text style={styles.label}>Subscription</Text>
-          <Text style={[styles.value, { color: colors.text }]}>
-            {sub.status}
-          </Text>
-          <Text style={styles.meta}>
-            Plan:{" "}
-            {publicPlans?.find((p) => p.id === sub?.plan_id)?.name ??
-              sub?.plan_id ??
-              "—"}
-          </Text>
-          <Text style={styles.meta}>
-            Next billing: {fmtDate(sub.next_billing_date)}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Transaction debt: {fmt(pendingBalance)}
-          </Text>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Transaction debt cap: {fmt(sub.debt_cap)}
-          </Text>
-          <Text style={styles.meta}>
-            Transaction fees still apply to sales. Wallet funds pay fees first;
-            unpaid fees add to transaction debt up to its cap.
-          </Text>
-          <View style={[styles.linkRow, { marginTop: 8 }]}>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              Auto debit
-            </Text>
-            <Host matchContents>
-              <Switch
-                value={sub.auto_debit_enabled ?? false}
-                onValueChange={(v) => autoDebitMutation.mutate(v)}
-              />
-            </Host>
-          </View>
-          <Text style={styles.meta}>
-            At monthly billing, auto debit pays the subscription invoice first.
-            If your wallet covers it, any remainder reduces transaction debt.
-          </Text>
-        </View>
-
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+      <View style={styles.summaryCards}>
+        <View
+          style={[
+            styles.card,
+            styles.fullWidthCard,
+            { backgroundColor: colors.card },
+          ]}
+        >
           <Text style={styles.label}>Wallet Balance</Text>
           <Text style={[styles.valueBig, { color: colors.text }]}>
             {fmt(wallet?.balance ?? 0)}
@@ -423,6 +394,53 @@ const BillingScreen = () => {
               </Text>
             </Pressable>
           )}
+        </View>
+
+        <View
+          style={[
+            styles.card,
+            styles.fullWidthCard,
+            { backgroundColor: colors.card },
+          ]}
+        >
+          <Text style={styles.label}>Subscription</Text>
+          <Text style={[styles.value, { color: colors.text }]}>
+            {sub.status}
+          </Text>
+          <Text style={styles.meta}>
+            Plan:{" "}
+            {publicPlans?.find((p) => p.id === sub?.plan_id)?.name ??
+              sub?.plan_id ??
+              "—"}
+          </Text>
+          <Text style={styles.meta}>
+            Next billing: {fmtDate(sub.next_billing_date)}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Transaction debt: {fmt(pendingBalance)}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Transaction debt cap: {fmt(sub.debt_cap)}
+          </Text>
+          <Text style={styles.meta}>
+            Transaction fees still apply to sales. Wallet funds pay fees first;
+            unpaid fees add to transaction debt up to its cap.
+          </Text>
+          <View style={[styles.linkRow, { marginTop: 8 }]}>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Auto debit
+            </Text>
+            <Host matchContents>
+              <Switch
+                value={sub.auto_debit_enabled ?? false}
+                onValueChange={(v) => autoDebitMutation.mutate(v)}
+              />
+            </Host>
+          </View>
+          <Text style={styles.meta}>
+            At monthly billing, auto debit pays the subscription invoice first.
+            If your wallet covers it, any remainder reduces transaction debt.
+          </Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
@@ -953,7 +971,7 @@ const BillingScreen = () => {
             <Text style={styles.emptyText}>No wallet transactions yet.</Text>
           </View>
         ) : (
-          walletList.map((item) => (
+          latestWalletTransactions.map((item) => (
             <View
               key={item.id}
               style={[styles.invCard, { backgroundColor: colors.card }]}
@@ -996,15 +1014,13 @@ const styles = StyleSheet.create({
   },
   stateTitle: { fontSize: 16, fontWeight: "700" },
   stateText: { fontSize: 13, color: "#6b7280", textAlign: "center" },
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  summaryCards: {
+    width: "100%",
     gap: 10,
     marginBottom: 16,
   },
+  fullWidthCard: { width: "100%" },
   card: {
-    flex: 1,
-    minWidth: 140,
     borderRadius: 12,
     padding: 14,
     gap: 6,
@@ -1032,7 +1048,8 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 16,
     borderRadius: 12,
-    padding: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 12,
     gap: 10,
   },
   sectionTitle: {

@@ -3,11 +3,12 @@ import CouponSheet from "@/components/coupon-sheet";
 import DiscountSheet from "@/components/discount-sheet";
 import Pill from "@/components/pill";
 import { Colors } from "@/constants/theme";
+import { useApiErrorToast } from "@/hooks/use-api-error-toast";
 import type { Coupon, Discount } from "@/types/discount";
+import Add from "@expo/material-symbols/add.xml";
 import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useApiErrorToast } from "@/hooks/use-api-error-toast";
 import { Stack } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -64,8 +65,8 @@ const Discounts = () => {
     data: discountsData,
     isLoading: discountsLoading,
     refetch: refetchDiscounts,
-  isError,
-  error,
+    isError,
+    error,
   } = useQuery({
     queryKey: ["discounts"],
     queryFn: () => fetchDiscounts(),
@@ -390,25 +391,41 @@ const Discounts = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={() => {
+            if (activeTab === "promotions") {
+              setSelectedDiscount(null);
+              setShowDiscountSheet(true);
+            } else {
+              setSelectedCoupon(null);
+              setShowCouponSheet(true);
+            }
+          }}
+        />
+      </Stack.Toolbar>
       <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              style={styles.addButton}
-              onPress={() => {
-                if (activeTab === "promotions") {
-                  setSelectedDiscount(null);
-                  setShowDiscountSheet(true);
-                } else {
-                  setSelectedCoupon(null);
-                  setShowCouponSheet(true);
-                }
-              }}
-            >
-              <Lucide name="plus" size={20} color="#fff" />
-            </Pressable>
-          ),
-        }}
+        options={
+          {
+            // headerRight: () => (
+            //   <Pressable
+            //     style={styles.addButton}
+            //     onPress={() => {
+            //       if (activeTab === "promotions") {
+            //         setSelectedDiscount(null);
+            //         setShowDiscountSheet(true);
+            //       } else {
+            //         setSelectedCoupon(null);
+            //         setShowCouponSheet(true);
+            //       }
+            //     }}
+            //   >
+            //     <Lucide name="plus" size={20} color="#fff" />
+            //   </Pressable>
+            // ),
+          }
+        }
       />
 
       {/* Tabs */}
@@ -465,10 +482,7 @@ const Discounts = () => {
                   {isPromo ? "No promotions yet" : "No coupons yet"}
                 </Text>
                 <Text
-                  style={[
-                    styles.emptySubtext,
-                    { color: colors.textSecondary },
-                  ]}
+                  style={[styles.emptySubtext, { color: colors.textSecondary }]}
                 >
                   {isPromo
                     ? "Create your first promotion to get started"

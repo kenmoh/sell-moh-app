@@ -21,11 +21,11 @@ const InventoryLayout = () => {
           options={{
             title: "Inventory",
             headerShadowVisible: false,
-            headerRight: () => (
-              <HeaderRight
-                onPress={() => router.push("/(more)/inventory/add-product")}
-              />
-            ),
+            // headerRight: () => (
+            //   <HeaderRight
+            //     onPress={() => router.push("/(more)/inventory/add-product")}
+            //   />
+            // ),
           }}
         />
         <Stack.Screen name="[id]" options={{ title: "Product Details" }} />

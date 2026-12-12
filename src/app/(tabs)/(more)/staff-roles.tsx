@@ -1,15 +1,16 @@
 import { fetchTenantRoles, getEmployees } from "@/api/auth";
 import { fetchPlanLimits } from "@/api/billing";
-import { QuotaIndicator } from "@/components/quota-indicator";
 import AddEmployeeSheet from "@/components/add-employee-sheet";
 import AddRoleSheet from "@/components/add-role-sheet";
 import { Button } from "@/components/button";
 import EditRoleSheet from "@/components/edit-role-sheet";
 import EmployeeSheet from "@/components/employee-sheet";
+import { QuotaIndicator } from "@/components/quota-indicator";
 import RoleCard from "@/components/role-card";
 import SearchInput from "@/components/search-input";
 import { Colors } from "@/constants/theme";
 import type { Employee, FetchTenantRoles } from "@/types/auth";
+import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQuery } from "@tanstack/react-query";
 import { Stack } from "expo-router";
@@ -158,16 +159,22 @@ const StaffRoles = () => {
         options={{
           headerShown: true,
           title: "Employees & Roles",
-          headerRight: () => (
-            <Pressable
-              style={styles.addButton}
-              onPress={() => setEmployeeSheetVisible(true)}
-            >
-              <Lucide name="plus" size={20} color="#fff" />
-            </Pressable>
-          ),
+          // headerRight: () => (
+          //   <Pressable
+          //     style={styles.addButton}
+          //     onPress={() => setEmployeeSheetVisible(true)}
+          //   >
+          //     <Lucide name="plus" size={20} color="#fff" />
+          //   </Pressable>
+          // ),
         }}
       />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={() => setEmployeeSheetVisible(true)}
+        />
+      </Stack.Toolbar>
 
       <FlatList
         data={flatListData}
@@ -256,9 +263,18 @@ const StaffRoles = () => {
                   onChangeText={setSearch}
                   placeholder="Search staff..."
                 />
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
                   <Text
-                    style={[styles.sectionLabel, { color: colors.textSecondary }]}
+                    style={[
+                      styles.sectionLabel,
+                      { color: colors.textSecondary },
+                    ]}
                   >
                     STAFF MEMBERS
                   </Text>
@@ -369,7 +385,9 @@ const StaffRoles = () => {
                 ROLES
               </Text>
               <Button
-                leftIcon={(color) => <Lucide name="plus" size={16} color={color} />}
+                leftIcon={(color) => (
+                  <Lucide name="plus" size={16} color={color} />
+                )}
                 onPress={() => setRoleSheetVisible(true)}
                 size="sm"
                 title="Add Role"

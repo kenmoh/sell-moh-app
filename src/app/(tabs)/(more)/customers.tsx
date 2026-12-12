@@ -3,10 +3,12 @@ import { Button } from "@/components/button";
 import CustomerSheet from "@/components/customer-sheet";
 import SearchInput from "@/components/search-input";
 import { Colors } from "@/constants/theme";
-import { Customer } from "@/types/customer";
-import { Lucide } from "@react-native-vector-icons/lucide";
 import { useApiErrorToast } from "@/hooks/use-api-error-toast";
+import { Customer } from "@/types/customer";
+import Add from "@expo/material-symbols/add.xml";
+import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQuery } from "@tanstack/react-query";
+import { Stack } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -142,6 +144,26 @@ const CustomersScreen = () => {
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={["top", "left", "right"]}
     >
+      <Stack.Screen
+        options={{
+          title: "Customers",
+          headerShown: true,
+          // headerRight: () => (
+          //   <Pressable
+          //     style={[styles.addBtn, { backgroundColor: colors.buttonPrimary }]}
+          //     onPress={handleOpenAdd}
+          //   >
+          //     <Lucide name="plus" size={20} color="#fff" />
+          //   </Pressable>
+          // ),
+        }}
+      />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={handleOpenAdd}
+        />
+      </Stack.Toolbar>
       <FlatList
         data={customers || []}
         keyExtractor={(item) => item.id}
@@ -151,9 +173,6 @@ const CustomersScreen = () => {
           <View style={{ backgroundColor: colors.background }}>
             <View style={styles.headerTitleRow}>
               <View>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>
-                  Customers
-                </Text>
                 <Text
                   style={[
                     styles.headerSubtitle,
@@ -163,15 +182,6 @@ const CustomersScreen = () => {
                   {total} customer{total !== 1 ? "s" : ""} total
                 </Text>
               </View>
-              <Pressable
-                style={[
-                  styles.addBtn,
-                  { backgroundColor: colors.buttonPrimary },
-                ]}
-                onPress={handleOpenAdd}
-              >
-                <Lucide name="plus" size={20} color="#fff" />
-              </Pressable>
             </View>
             <View style={styles.searchSection}>
               <SearchInput
@@ -185,7 +195,12 @@ const CustomersScreen = () => {
         }
         renderItem={renderItem}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              refetch();
+            }}
+          />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
@@ -213,7 +228,9 @@ const CustomersScreen = () => {
             </Text>
             {!search && (
               <Button
-                leftIcon={(color) => <Lucide name="plus" size={16} color={color} />}
+                leftIcon={(color) => (
+                  <Lucide name="plus" size={16} color={color} />
+                )}
                 onPress={handleOpenAdd}
                 title="Add Customer"
               />

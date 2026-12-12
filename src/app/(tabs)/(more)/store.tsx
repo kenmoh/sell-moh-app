@@ -1,11 +1,12 @@
 import { fetchPlanLimits } from "@/api/billing";
 import { fetchTenantStores } from "@/api/store";
-import { QuotaIndicator } from "@/components/quota-indicator";
 import { Button } from "@/components/button";
+import { QuotaIndicator } from "@/components/quota-indicator";
 import SearchInput from "@/components/search-input";
 import StoreSheet from "@/components/store-sheet";
 import { Colors } from "@/constants/theme";
 import { useApiErrorToast } from "@/hooks/use-api-error-toast";
+import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
@@ -209,17 +210,25 @@ const StoresScreen = () => {
       // edges={["top", "left", "right"]}
     >
       <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              style={[styles.addBtn, { backgroundColor: colors.buttonPrimary }]}
-              onPress={handleOpenAdd}
-            >
-              <Lucide name="plus" size={20} color="#fff" />
-            </Pressable>
-          ),
-        }}
+        options={
+          {
+            // headerRight: () => (
+            //   <Pressable
+            //     style={[styles.addBtn, { backgroundColor: colors.buttonPrimary }]}
+            //     onPress={handleOpenAdd}
+            //   >
+            //     <Lucide name="plus" size={20} color="#fff" />
+            //   </Pressable>
+            // ),
+          }
+        }
       />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={handleOpenAdd}
+        />
+      </Stack.Toolbar>
       <FlatList
         data={filteredStores}
         keyExtractor={(item) => item.id}
@@ -256,7 +265,12 @@ const StoresScreen = () => {
         }
         renderItem={renderStoreCard}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              refetch();
+            }}
+          />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
@@ -280,7 +294,9 @@ const StoresScreen = () => {
             </Text>
             {!search && (
               <Button
-                leftIcon={(color) => <Lucide name="plus" size={16} color={color} />}
+                leftIcon={(color) => (
+                  <Lucide name="plus" size={16} color={color} />
+                )}
                 onPress={handleOpenAdd}
                 title="Add Store"
               />
