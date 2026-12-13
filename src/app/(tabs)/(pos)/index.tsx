@@ -3,6 +3,7 @@ import { fetchBusinessSettings } from "@/api/business";
 import { addToCart } from "@/api/cart";
 import { Button } from "@/components/button";
 import Card from "@/components/card";
+import CartSheet from "@/components/cart-sheet";
 import DraggableCart from "@/components/draggable-cart";
 import ExpandableFAB from "@/components/expandable-fab";
 import PendingPaymentsSheet from "@/components/pending-payments-sheet";
@@ -12,6 +13,7 @@ import SearchInput from "@/components/search-input";
 import StoreSwitcher from "@/components/store-switcher";
 import { ColorPalette, Colors } from "@/constants/theme";
 import useCartStore from "@/hooks/use-cart-store";
+import { useQuickCreateCart } from "@/hooks/use-quick-create-cart";
 import { usePendingPayments } from "@/hooks/usePendingPayments";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/lib/ctx";
@@ -61,10 +63,23 @@ const POSScreen = () => {
   const [activeCategory, setActiveCategory] = useState("");
   const [pendingSheetVisible, setPendingSheetVisible] = useState(false);
   const [newCartSheetVisible, setNewCartSheetVisible] = useState(false);
+  const [cartSheetVisible, setCartSheetVisible] = useState(false);
 
   const cartTotalItems = useCartStore((s) => s.totalItems());
   const { count: pendingCount } = usePendingPayments();
   const toast = useToast();
+  const { mutate: quickCreateCart } = useQuickCreateCart(
+    activeStoreId || user?.store_id || "",
+    () => setCartSheetVisible(true),
+  );
+
+  const handleCreateCartFromToast = () => {
+    if (user?.auto_create_cart) {
+      quickCreateCart();
+    } else {
+      setNewCartSheetVisible(true);
+    }
+  };
 
   const debounceTimer = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -311,7 +326,7 @@ const POSScreen = () => {
                     [
                       {
                         label: "Create Cart",
-                        onPress: () => setNewCartSheetVisible(true),
+                        onPress: handleCreateCartFromToast,
                       },
                       { label: "Dismiss", onPress: () => {} },
                     ],
@@ -402,6 +417,11 @@ const POSScreen = () => {
       <PendingPaymentsSheet
         visible={pendingSheetVisible}
         onVisibleChange={setPendingSheetVisible}
+      />
+
+      <CartSheet
+        visible={cartSheetVisible}
+        onVisibleChange={setCartSheetVisible}
       />
 
       {/* New Cart Sheet */}

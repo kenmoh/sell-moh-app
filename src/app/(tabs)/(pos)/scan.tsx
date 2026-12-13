@@ -7,7 +7,9 @@ import CartSheet from "@/components/cart-sheet";
 import NewCartSheet from "@/components/new-cart-sheet";
 import { Colors, Spacing } from "@/constants/theme";
 import useCartStore from "@/hooks/use-cart-store";
+import { useQuickCreateCart } from "@/hooks/use-quick-create-cart";
 import { useToast } from "@/hooks/use-toast";
+import { useSession } from "@/lib/ctx";
 import { isProductExpired } from "@/lib/expiry";
 import { useActiveStore } from "@/lib/store-context";
 import { ProductResponse } from "@/types/product";
@@ -63,6 +65,7 @@ export default function ScanScreen() {
   const colors = Colors[scheme === "dark" ? "dark" : "light"];
   const toast = useToast();
   const { resolvedStoreId } = useActiveStore();
+  const { user } = useSession();
   const [permission, requestPermission] = useCameraPermissions();
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [hasDetectedQr, setHasDetectedQr] = useState(false);
@@ -71,6 +74,10 @@ export default function ScanScreen() {
   const [isAdding, setIsAdding] = useState(false);
   const [newCartVisible, setNewCartVisible] = useState(false);
   const [cartVisible, setCartVisible] = useState(false);
+  const { mutate: quickCreateCart } = useQuickCreateCart(
+    resolvedStoreId || user?.store_id || "",
+    () => setCartVisible(true),
+  );
   const [scannerAreaLayout, setScannerAreaLayout] = useState<{
     x: number;
     y: number;
@@ -88,6 +95,14 @@ export default function ScanScreen() {
   const isExpiredBlocked =
     product?.block_sale_after_expiry === true &&
     isProductExpired(product.expiry_date);
+
+  const handleCreateCartFromToast = () => {
+    if (user?.auto_create_cart) {
+      quickCreateCart();
+    } else {
+      setNewCartVisible(true);
+    }
+  };
 
   const scanFrameAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -218,7 +233,7 @@ export default function ScanScreen() {
         [
           {
             label: "Create Cart",
-            onPress: () => setNewCartVisible(true),
+            onPress: handleCreateCartFromToast,
           },
           { label: "Dismiss", onPress: () => {} },
         ],

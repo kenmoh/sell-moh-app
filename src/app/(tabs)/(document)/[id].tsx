@@ -174,7 +174,7 @@ function getActions(docType: string, currentStatus: string): ActionDef[] {
 /** Turn a status slug into something worth reading in a sentence. */
 const newStatusLabel = (status: string): string => {
   const labels: Record<string, string> = {
-    sent: "sent",
+    sent: "issued",
     paid: "paid",
     void: "void",
     issued: "issued",
@@ -299,8 +299,14 @@ const DocumentDetailScreen = () => {
   }
 
   const type = typeConfig[doc.doc_type];
-  const status = statusConfig[doc.status] || statusConfig.draft;
+  const displayStatus = newStatusLabel(doc.status);
+  const status = statusConfig[displayStatus] || statusConfig.draft;
   const isPending = statusMutation.isPending || convertMutation.isPending;
+  const isActionPending = (action: ActionDef) =>
+    action.status === "__convert__"
+      ? convertMutation.isPending
+      : statusMutation.isPending &&
+        statusMutation.variables === action.status;
 
   return (
     <View
@@ -383,7 +389,7 @@ const DocumentDetailScreen = () => {
                   style={[styles.statusDot, { backgroundColor: status.color }]}
                 />
                 <Text style={[styles.statusLabel, { color: status.color }]}>
-                  {doc.status}
+                  {displayStatus}
                 </Text>
               </View>
             </View>
@@ -547,7 +553,8 @@ const DocumentDetailScreen = () => {
                 leftIcon={(color) => (
                   <Lucide name={action.icon as any} size={16} color={color} />
                 )}
-                loading={isPending}
+                loading={isActionPending(action)}
+                disabled={isPending && !isActionPending(action)}
                 onPress={() => handleAction(action)}
                 style={{ flex: 1 }}
                 title={action.label}

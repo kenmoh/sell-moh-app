@@ -3,10 +3,10 @@ import CartSheet from "@/components/cart-sheet";
 import NewCartSheet from "@/components/new-cart-sheet";
 import { Colors } from "@/constants/theme";
 import useCartStore from "@/hooks/use-cart-store";
+import { useQuickCreateCart } from "@/hooks/use-quick-create-cart";
 import { useSession } from "@/lib/ctx";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useApiMutation } from "@/hooks/use-api-mutation";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,7 +25,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { createCart, listCarts } from "@/api/cart";
+import { listCarts } from "@/api/cart";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const FAB_SIZE = 56;
@@ -39,7 +39,6 @@ interface ExpandableFABProps {
 const ExpandableFAB = ({ activeStoreId }: ExpandableFABProps) => {
   const scheme = useColorScheme();
   const colors = Colors[scheme === "dark" ? "dark" : "light"];
-  const queryClient = useQueryClient();
   const { user } = useSession();
 
   const [expanded, setExpanded] = useState(false);
@@ -142,32 +141,10 @@ const ExpandableFAB = ({ activeStoreId }: ExpandableFABProps) => {
     opacity: subFab2Opacity.value,
   }));
 
-  const { mutate: quickCreateCart, isPending } = useApiMutation({
-    mutationFn: () =>
-      createCart({
-        store_id: activeStoreId || user?.store_id || "",
-      }),
-    onSuccess: (cart) => {
-      const storeId = activeStoreId || user?.store_id || "";
-      useCartStore.setState((state) => ({
-        carts: [
-          ...state.carts,
-          {
-            id: cart.id,
-            name: cart.session_id || "Cart",
-            sessionId: cart.session_id,
-            storeId,
-            customerName: cart.customer_name ?? undefined,
-            items: [],
-          },
-        ],
-        activeCartId: cart.id,
-        storeCartIds: { ...state.storeCartIds, [storeId]: cart.id },
-      }));
-      queryClient.invalidateQueries({ queryKey: ["carts"] });
-      setCartSheetVisible(true);
-    },
-  });
+  const { mutate: quickCreateCart, isPending } = useQuickCreateCart(
+    activeStoreId || user?.store_id || "",
+    () => setCartSheetVisible(true),
+  );
 
   const handleCreateCart = () => {
     toggle();
