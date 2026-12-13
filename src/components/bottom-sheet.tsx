@@ -28,9 +28,6 @@ export default function AppBottomSheet({
   children,
   visible,
   onVisibleChange,
-  index = 0,
-  snapPoints = ["80%", "95%"],
-  enableDynamicSizing = true,
 }: {
   children: React.ReactNode;
   index?: number;
@@ -54,13 +51,7 @@ export default function AppBottomSheet({
   }, [visible, sheetId, openSheet, closeSheet]);
 
   const windowHeight = Dimensions.get("window").height;
-  const snapPointsInPixels = snapPoints.map((point) => {
-    if (typeof point === "string" && point.endsWith("%")) {
-      const percentage = parseFloat(point) / 100;
-      return percentage * windowHeight;
-    }
-    return point;
-  });
+  const snapPointsInPixels = [windowHeight];
 
   const handleClosed = useCallback(() => {
     onVisibleChange?.(false);
@@ -69,9 +60,9 @@ export default function AppBottomSheet({
   return (
     <BottomSheet
       ref={internalRef}
-      index={visible ? index : -1}
+      index={visible ? 0 : -1}
       snapPoints={snapPointsInPixels}
-      enableDynamicSizing={enableDynamicSizing}
+      enableDynamicSizing={false}
       enablePanDownToClose
       onClose={handleClosed}
       onDismiss={handleClosed}

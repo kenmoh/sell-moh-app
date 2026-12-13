@@ -2,6 +2,8 @@ import { activeSymbol } from "@/lib/currency";
 import { fetchBusinessSettings } from "@/api/business";
 import { getSaleById, returnSale, voidSale } from "@/api/sales";
 import { fetchTenantStores } from "@/api/store";
+import AppBottomSheet from "@/components/bottom-sheet";
+import { Button } from "@/components/button";
 import { Colors, type ColorPalette } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
 import { buildReceiptHtml } from "@/lib/receipt-html";
@@ -11,7 +13,7 @@ import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Print from "expo-print";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -67,6 +69,13 @@ const statusConfig: Record<
   },
 };
 
+const voidReasons = [
+  { label: "Customer request", value: "customer request" },
+  { label: "Wrong item or price", value: "wrong item or price" },
+  { label: "Bad", value: "bad" },
+  { label: "Damage", value: "damage" },
+];
+
 function formatDate(iso: string | null): string {
   if (!iso) return "";
   try {
@@ -100,6 +109,10 @@ const OrderDetails = () => {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [voidReasonSheetVisible, setVoidReasonSheetVisible] = useState(false);
+  const [selectedVoidReason, setSelectedVoidReason] = useState<string | null>(
+    null,
+  );
 
   const { data: sale, isLoading } = useQuery({
     queryKey: ["sale-detail", id],
@@ -149,6 +162,8 @@ const OrderDetails = () => {
   const voidMutation = useMutation({
     mutationFn: (reason: string) => voidSale(id!, reason),
     onSuccess: () => {
+      setVoidReasonSheetVisible(false);
+      setSelectedVoidReason(null);
       queryClient.invalidateQueries({ queryKey: ["sale-detail", id] });
       toast.success("Sale voided — stock restored, cash adjusted");
       if (sale) openVoidReceipt(sale);
@@ -156,33 +171,14 @@ const OrderDetails = () => {
     onError: (e: any) => toast.error(e?.message || "Could not void this sale"),
   });
 
-  const confirmVoid = (reason: string) => {
-    Alert.alert(
-      "Void this sale?",
-      "Stock will be returned and the cash entry reversed. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Void Sale",
-          style: "destructive",
-          onPress: () => voidMutation.mutate(reason),
-        },
-      ],
-    );
+  const handleVoidPress = () => {
+    setSelectedVoidReason(null);
+    setVoidReasonSheetVisible(true);
   };
 
-  const handleVoidPress = () => {
-    Alert.alert("Void Reason", "Select a reason for voiding this sale", [
-      {
-        text: "Customer request",
-        onPress: () => confirmVoid("customer request"),
-      },
-      {
-        text: "Wrong item or price",
-        onPress: () => confirmVoid("wrong item or price"),
-      },
-      { text: "Cancel", style: "cancel" },
-    ]);
+  const handleVoidReasonSheetChange = (visible: boolean) => {
+    setVoidReasonSheetVisible(visible);
+    if (!visible) setSelectedVoidReason(null);
   };
 
   const returnMutation = useMutation({
@@ -623,6 +619,81 @@ const OrderDetails = () => {
 
         <View style={{ height: 80 }} />
       </ScrollView>
+
+      <AppBottomSheet
+        visible={voidReasonSheetVisible}
+        onVisibleChange={handleVoidReasonSheetChange}
+        snapPoints={["60%"]}
+      >
+        <Text
+          style={{
+            color: colors.text,
+            fontSize: 18,
+            fontWeight: "700",
+            marginBottom: 8,
+          }}
+        >
+          {selectedVoidReason ? "Confirm void" : "Void Reason"}
+        </Text>
+        {selectedVoidReason ? (
+          <>
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontSize: 14,
+                lineHeight: 20,
+                marginBottom: 20,
+              }}
+            >
+              Stock will be returned and the cash entry reversed. This cannot
+              be undone.
+            </Text>
+            <View style={{ gap: 10 }}>
+              <Button
+                title="Void Sale"
+                variant="danger"
+                loading={voidMutation.isPending}
+                loadingTitle="Voiding..."
+                onPress={() => voidMutation.mutate(selectedVoidReason)}
+              />
+              <Button
+                title="Cancel"
+                variant="secondary"
+                disabled={voidMutation.isPending}
+                onPress={() => handleVoidReasonSheetChange(false)}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontSize: 14,
+                lineHeight: 20,
+                marginBottom: 16,
+              }}
+            >
+              Select a reason for voiding this sale.
+            </Text>
+            <View style={{ gap: 10 }}>
+              {voidReasons.map((reason) => (
+                <Button
+                  key={reason.value}
+                  title={reason.label}
+                  variant="outline"
+                  onPress={() => setSelectedVoidReason(reason.value)}
+                />
+              ))}
+              <Button
+                title="Cancel"
+                variant="secondary"
+                onPress={() => handleVoidReasonSheetChange(false)}
+              />
+            </View>
+          </>
+        )}
+      </AppBottomSheet>
     </View>
   );
 };
