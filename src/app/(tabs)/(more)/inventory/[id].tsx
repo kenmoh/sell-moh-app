@@ -1,5 +1,6 @@
 import { activeSymbol } from "@/lib/currency";
 import {
+  deleteProduct,
   downloadQrToGallery,
   fetchProductStockSeries,
   getProductById,
@@ -21,11 +22,12 @@ import { formatExpiryDate, isProductExpired } from "@/lib/expiry";
 import { useSession } from "@/lib/ctx";
 import { StockHistoryItem } from "@/types/product";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -102,6 +104,7 @@ const ProductDetails = () => {
   const { user } = useSession();
   const [requestVisible, setRequestVisible] = useState(false);
   const { success, error: toastError } = useToast();
+  const queryClient = useQueryClient();
 
   const {
     data: storesData,
@@ -194,6 +197,37 @@ const ProductDetails = () => {
       toastError("Couldn't download QR code", error.message);
     },
   });
+
+  // Removing a product is scoped to this store. The catalog product and the
+  // other stores keep it, and the quantity is kept so the inventory list can
+  // put it back.
+  const removeProduct = useMutation({
+    mutationFn: () => deleteProduct(storeId, id!),
+    onSuccess: () => {
+      success("Product removed", "Removed from this store only");
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["product", id, storeId] });
+      router.back();
+    },
+    onError: (error: Error) => {
+      toastError("Couldn't remove product", error.message);
+    },
+  });
+
+  const confirmRemove = () => {
+    Alert.alert(
+      "Remove product",
+      `Remove ${product?.name} from this store?\n\nIt leaves this store only — your other stores and the catalog keep it. The quantity is kept, so you can restore it from the Removed list.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => removeProduct.mutate(),
+        },
+      ],
+    );
+  };
 
   if (isLoadingProduct) {
     return (
@@ -365,6 +399,30 @@ const ProductDetails = () => {
             <Text style={styles.actionButtonText}>Request</Text>
           </Pressable>
         </View>
+
+        <Pressable
+          style={[
+            styles.actionButton,
+            {
+              marginHorizontal: 20,
+              borderColor: "rgba(220,38,38,0.35)",
+              backgroundColor: "rgba(220,38,38,0.06)",
+            },
+          ]}
+          disabled={removeProduct.isPending}
+          onPress={confirmRemove}
+        >
+          {removeProduct.isPending ? (
+            <ActivityIndicator size="small" color="#dc2626" />
+          ) : (
+            <>
+              <Lucide name="package-x" size={16} color="#dc2626" />
+              <Text style={[styles.actionButtonText, { color: "#dc2626" }]}>
+                Remove from this store
+              </Text>
+            </>
+          )}
+        </Pressable>
 
         <View style={{ paddingHorizontal: 20, gap: 24 }}>
           {/* Stock Info */}

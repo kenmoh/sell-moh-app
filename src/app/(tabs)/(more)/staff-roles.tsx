@@ -1,18 +1,20 @@
-import { fetchTenantRoles, getEmployees } from "@/api/auth";
+import { fetchTenantRoles, getEmployees, restoreEmployee } from "@/api/auth";
 import { fetchPlanLimits } from "@/api/billing";
 import AddEmployeeSheet from "@/components/add-employee-sheet";
 import AddRoleSheet from "@/components/add-role-sheet";
 import { Button } from "@/components/button";
+import EditEmployeeSheet from "@/components/edit-employee-sheet";
 import EditRoleSheet from "@/components/edit-role-sheet";
 import EmployeeSheet from "@/components/employee-sheet";
 import { QuotaIndicator } from "@/components/quota-indicator";
 import RoleCard from "@/components/role-card";
 import SearchInput from "@/components/search-input";
 import { Colors } from "@/constants/theme";
+import { useToast } from "@/hooks/use-toast";
 import type { Employee, FetchTenantRoles } from "@/types/auth";
 import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -67,6 +69,7 @@ const StaffRoles = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(
     null,
   );
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
   const {
     data: rolesData,
@@ -86,7 +89,15 @@ const StaffRoles = () => {
     refetch: refetchStaff,
   } = useQuery({
     queryKey: ["employees"],
-    queryFn: getEmployees,
+    queryFn: () => getEmployees(),
+  });
+
+  // Removed employees live in their own list. They keep their record and
+  // their history, but they are not staff any more, so mixing them into the
+  // list above would only make it harder to read.
+  const { data: removedEmployees } = useQuery({
+    queryKey: ["employees", "removed"],
+    queryFn: () => getEmployees(true),
   });
 
   const staff = useMemo(
@@ -133,6 +144,18 @@ const StaffRoles = () => {
 
   const toggleRole = (roleId: string) =>
     setExpandedRoleId((current) => (current === roleId ? null : roleId));
+
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: (employeeId: string) => restoreEmployee(employeeId),
+    onSuccess: () => {
+      toast.success("Employee restored");
+      void queryClient.invalidateQueries({ queryKey: ["employees"] });
+    },
+    onError: (error: Error) =>
+      toast.error("Could not restore employee", error.message),
+  });
 
   const filteredStaff = staff.filter(
     (s) =>
@@ -375,6 +398,74 @@ const StaffRoles = () => {
         }
         ListFooterComponent={
           <View style={{ paddingTop: 24, gap: 10 }}>
+            {/* Removed employees */}
+            <View
+              style={{ flexDirection: "row", justifyContent: "space-between" }}
+            >
+              <Text
+                style={[styles.sectionLabel, { color: colors.textSecondary }]}
+              >
+                REMOVED EMPLOYEES
+              </Text>
+            </View>
+            {(removedEmployees ?? []).length === 0 ? (
+              <Text style={[styles.emptyState, { color: colors.textSecondary }]}>
+                Nobody has been removed.
+              </Text>
+            ) : (
+              (removedEmployees ?? []).map((employee) => (
+                <View
+                  key={employee.id}
+                  style={[
+                    styles.staffCard,
+                    { backgroundColor: colors.card, opacity: 0.7 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.avatar,
+                      {
+                        backgroundColor: `${AVATAR_TINTS[tintIndex(employee.id, AVATAR_TINTS.length)]}18`,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarText,
+                        {
+                          color: AVATAR_TINTS[
+                            tintIndex(employee.id, AVATAR_TINTS.length)
+                          ],
+                        },
+                      ]}
+                    >
+                      {initialsOf(employee.full_name, employee.email)}
+                    </Text>
+                  </View>
+                  <View style={styles.staffInfo}>
+                    <Text style={[styles.staffName, { color: colors.text }]}>
+                      {employee.full_name?.trim() || employee.email}
+                    </Text>
+                    <Text style={[styles.memberCount, { color: colors.textSecondary }]}>
+                      {employee.deleted_at
+                        ? `Removed ${new Date(employee.deleted_at).toLocaleDateString()}`
+                        : "Removed"}
+                    </Text>
+                  </View>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={(color) => (
+                      <Lucide name="rotate-ccw" size={14} color={color} />
+                    )}
+                    loading={restore.isPending}
+                    onPress={() => restore.mutate(employee.id)}
+                    title="Restore"
+                  />
+                </View>
+              ))
+            )}
+
             {/* Roles Label */}
             <View
               style={{ flexDirection: "row", justifyContent: "space-between" }}
@@ -421,7 +512,21 @@ const StaffRoles = () => {
           key={selectedEmployee.id}
           employee={selectedEmployee}
           roles={rolesData ?? []}
+          onEdit={() => {
+            setEditingEmployee(selectedEmployee);
+            setSelectedEmployee(null);
+          }}
           onClose={() => setSelectedEmployee(null)}
+        />
+      )}
+      {editingEmployee && (
+        <EditEmployeeSheet
+          key={editingEmployee.id}
+          employee={editingEmployee}
+          visible
+          onVisibleChange={(open) => {
+            if (!open) setEditingEmployee(null);
+          }}
         />
       )}
       {editingRole && (

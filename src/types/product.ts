@@ -68,6 +68,10 @@ export interface ProductResponse {
   block_sale_after_expiry?: boolean;
   /** When true, tax is deducted from the selling price at sale time so the customer pays exactly selling_price. */
   auto_calc_tax?: boolean;
+  /** True when the product was removed from this store. */
+  deleted?: boolean;
+  /** When the product was removed from this store, if it was. */
+  deleted_at?: string | null;
   taxes: TaxEntry[];
   history: StockHistoryItem[];
 }
@@ -86,6 +90,8 @@ export interface ProductQueryParams {
   low_stock?: boolean;
   category?: string;
   search?: string;
+  /** Ask for the removed products of this store instead of the live ones. */
+  include_deleted?: boolean;
 }
 
 export interface CreateProduct {

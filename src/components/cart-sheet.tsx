@@ -1033,7 +1033,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
   const updateItemExtra = useCartStore((s) => s.updateItemExtra);
   const setCartCoupon = useCartStore((s) => s.setCartCoupon);
   const clearCartCoupon = useCartStore((s) => s.clearCartCoupon);
-  const { error, success, warning } = useToast();
+  const { error, success, warning, info } = useToast();
 
   const activeCart = carts.find((c) => c.id === activeCartId);
   const items = activeCart?.items ?? [];
@@ -1556,6 +1556,20 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       setVoidPin("");
       setVoidQty("");
       setVoidPinVisible(false);
+
+      const remaining =
+        useCartStore
+          .getState()
+          .carts.find((cart) => cart.id === activeCartId)?.items.length ?? 0;
+      if (remaining === 0) {
+        // The backend closes a cart once its last line is voided. Mirror that
+        // locally so the next sale starts a fresh cart instead of scanning
+        // into a cart the server will reject as no longer active.
+        removeCart(activeCartId);
+        void queryClient.invalidateQueries({ queryKey: ["carts"] });
+        onVisibleChange(false);
+        info("Cart closed", "All items were voided. Start a new sale when ready.");
+      }
     } catch (e: any) {
       error("Error", e?.message || "Invalid PIN or void failed");
     } finally {

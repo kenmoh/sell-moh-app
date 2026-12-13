@@ -38,6 +38,13 @@ const ResetPassword = () => {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
 
   const handleReset = async () => {
+    if (!token) {
+      Alert.alert(
+        "Missing reset link",
+        "Open the reset link from your email, or request a new one.",
+      );
+      return;
+    }
     const result = schema.safeParse({ new_password: newPassword, confirm_password: confirmPassword });
     if (!result.success) {
       const errs: Partial<Record<Field, string>> = {};
@@ -50,7 +57,7 @@ const ResetPassword = () => {
     setErrors({});
     setLoading(true);
     try {
-      await resetPassword(token!, result.data.new_password);
+      await resetPassword(token, result.data.new_password, result.data.confirm_password);
       Alert.alert("Success", "Your password has been reset.", [
         { text: "OK", onPress: () => router.replace("/(auth)/sign-in") },
       ]);

@@ -1,5 +1,6 @@
 import {
   assignEmployeeRole,
+  deleteEmployee,
   forceSignOut,
   getEmployeeRoles,
   removeEmployeeRole,
@@ -10,12 +11,14 @@ import { Button } from "@/components/button";
 import Pill from "@/components/pill";
 import { Colors, type ColorPalette } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
+import { useSession } from "@/lib/ctx";
 import type { Employee, FetchTenantRoles } from "@/types/auth";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,6 +32,8 @@ type Props = {
   employee: Employee;
   roles: FetchTenantRoles[];
   onClose: () => void;
+  /** Opens the profile editor for this employee. */
+  onEdit: () => void;
 };
 
 const initialsOf = (fullName: string | null, email: string) => {
@@ -52,12 +57,13 @@ const initialsOf = (fullName: string | null, email: string) => {
  * Changing either invalidates the employees and roles queries, because the
  * list shows the very values being edited.
  */
-const EmployeeSheet = ({ employee, roles, onClose }: Props) => {
+const EmployeeSheet = ({ employee, roles, onClose, onEdit }: Props) => {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const colors: ColorPalette = Colors[isDark ? "dark" : "light"];
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { user } = useSession();
 
   // Null means nothing pending: chips then show what the employee holds.
   const [pendingRoles, setPendingRoles] = useState<string[] | null>(null);
@@ -124,6 +130,40 @@ const EmployeeSheet = ({ employee, roles, onClose }: Props) => {
     },
     onError: (error: Error) => toast.error("Could not sign out", error.message),
   });
+
+  // Removing an employee keeps their record and their history, but they lose
+  // access at once. The server refuses the two removals that would lock the
+  // business out of itself, so the button hides the first of them.
+  const removeEmployee = useMutation({
+    mutationFn: () => deleteEmployee(employee.id),
+    onSuccess: () => {
+      toast.success(
+        "Employee removed",
+        `${employee.full_name || employee.email} can no longer sign in`,
+      );
+      refresh();
+      onClose();
+    },
+    onError: (error: Error) =>
+      toast.error("Could not remove employee", error.message),
+  });
+
+  const confirmRemove = () => {
+    Alert.alert(
+      "Remove employee",
+      `Remove ${employee.full_name?.trim() || employee.email}?\n\nThey lose access right away and their email address is freed. Their sales history stays, and you can bring them back from the Removed list.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => removeEmployee.mutate(),
+        },
+      ],
+    );
+  };
+
+  const isSelf = employee.id === user?.user_id;
 
   // While the per-employee query is still loading, the list's summary field
   // (comma separated) keeps the chips accurate enough to stay interactive.
@@ -231,6 +271,15 @@ const EmployeeSheet = ({ employee, roles, onClose }: Props) => {
       </ScrollView>
 
       <View style={styles.actions}>
+        <Pressable
+          style={[styles.button, { backgroundColor: colors.backgroundElement }]}
+          onPress={onEdit}
+        >
+          <Lucide name="pencil" size={16} color={colors.text} />
+          <Text style={[styles.buttonText, { color: colors.text }]}>
+            Edit details
+          </Text>
+        </Pressable>
         {dirty && (
           <Button
             fullWidth
@@ -288,6 +337,24 @@ const EmployeeSheet = ({ employee, roles, onClose }: Props) => {
             </>
           )}
         </Pressable>
+        {!isSelf && (
+          <Pressable
+            style={[styles.button, { backgroundColor: "rgba(220,38,38,0.1)" }]}
+            disabled={removeEmployee.isPending}
+            onPress={confirmRemove}
+          >
+            {removeEmployee.isPending ? (
+              <ActivityIndicator color={colors.textSecondary} />
+            ) : (
+              <>
+                <Lucide name="user-minus" size={16} color="#dc2626" />
+                <Text style={[styles.buttonText, { color: "#dc2626" }]}>
+                  Remove employee
+                </Text>
+              </>
+            )}
+          </Pressable>
+        )}
       </View>
     </AppBottomSheet>
   );

@@ -3,11 +3,12 @@ import {
   CreateRole,
   DataMessageResponse,
   Employee,
-  EmployeeResponse,
+  EmployeeMutationResponse,
   FetchTenantRoles,
   LoginRequest,
   Permissions,
   RegisterRequest,
+  UpdateEmployee,
   UpdateRole,
 } from "@/types/auth";
 import { apiClient } from "./client";
@@ -204,18 +205,30 @@ export const fetchTenantRoles = async (): Promise<FetchTenantRoles[]> => {
 // ____________________________________Employee Management____________________________________
 export const createEmployee = async (
   data: CreateEmployee,
-): Promise<EmployeeResponse> => {
-  const res = await apiClient.post<EmployeeResponse>(`${URL}/employees`, data);
+): Promise<EmployeeMutationResponse> => {
+  const res = await apiClient.post<EmployeeMutationResponse>(`${URL}/employees`, data);
 
   if (!res.ok) {
     throw new Error(getErrorMessage(res));
   }
 
-  return res.data as EmployeeResponse;
+  return res.data as EmployeeMutationResponse;
 };
 
-export const getEmployees = async (): Promise<Employee[]> => {
-  const res = await apiClient.get<{ data: Employee[] }>(`${URL}/employees`);
+/**
+ * The tenant staff list.
+ *
+ * `includeDeleted` asks for the removed employees instead of the live ones.
+ * They are kept apart on purpose: a removed employee is not somebody the
+ * business can still sign in, and mixing the two lists makes both harder to
+ * read.
+ */
+export const getEmployees = async (
+  includeDeleted = false,
+): Promise<Employee[]> => {
+  const res = await apiClient.get<{ data: Employee[] }>(
+    `${URL}/employees${includeDeleted ? "?include_deleted=true" : ""}`,
+  );
 
   if (!res.ok) {
     throw new Error(getErrorMessage(res));
@@ -226,9 +239,9 @@ export const getEmployees = async (): Promise<Employee[]> => {
 
 export const updateEmployee = async (
   employeeId: string,
-  data: Omit<CreateEmployee, "password | role">,
-): Promise<EmployeeResponse> => {
-  const res = await apiClient.patch<EmployeeResponse>(
+  data: UpdateEmployee,
+): Promise<EmployeeMutationResponse> => {
+  const res = await apiClient.patch<EmployeeMutationResponse>(
     `${URL}/employees/${employeeId}`,
     data,
   );
@@ -237,7 +250,7 @@ export const updateEmployee = async (
     throw new Error(getErrorMessage(res));
   }
 
-  return res.data as EmployeeResponse;
+  return res.data as EmployeeMutationResponse;
 };
 /**
  * Role assignment, per employee.
@@ -294,8 +307,8 @@ export const removeEmployeeRole = async (
 export const setEmployeeStatus = async (
   employeeId: string,
   data: { status: "active" | "suspended" },
-): Promise<EmployeeResponse> => {
-  const res = await apiClient.patch<EmployeeResponse>(
+): Promise<DataMessageResponse> => {
+  const res = await apiClient.patch<DataMessageResponse>(
     `${URL}/employees/${employeeId}/status`,
     data,
   );
@@ -304,9 +317,16 @@ export const setEmployeeStatus = async (
     throw new Error(getErrorMessage(res));
   }
 
-  return res.data as EmployeeResponse;
+  return res.data as DataMessageResponse;
 };
 
+/**
+ * Remove an employee.
+ *
+ * The row stays, so their sales history keeps naming them, and their email
+ * address is freed for somebody else. They lose access at once. A removed
+ * employee comes back with `restoreEmployee`.
+ */
 export const deleteEmployee = async (
   employeeId: string,
 ): Promise<DeleteResponse> => {
@@ -319,6 +339,21 @@ export const deleteEmployee = async (
   }
 
   return res.data as DeleteResponse;
+};
+
+/** Bring a removed employee back with their roles and their store. */
+export const restoreEmployee = async (
+  employeeId: string,
+): Promise<EmployeeMutationResponse> => {
+  const res = await apiClient.post<EmployeeMutationResponse>(
+    `${URL}/employees/${employeeId}/restore`,
+  );
+
+  if (!res.ok) {
+    throw new Error(getErrorMessage(res));
+  }
+
+  return res.data as EmployeeMutationResponse;
 };
 
 // ____________________________________Auto Create Cart____________________________________
@@ -457,10 +492,12 @@ export const forgotPassword = async (email: string): Promise<void> => {
 export const resetPassword = async (
   token: string,
   newPassword: string,
+  confirmPassword: string,
 ): Promise<void> => {
   const res = await apiClient.post(`${URL}/reset-password`, {
     token,
     new_password: newPassword,
+    confirm_password: confirmPassword,
   });
   if (!res.ok) {
     throw new Error(getErrorMessage(res));
@@ -470,6 +507,8 @@ export const resetPassword = async (
 export const changePassword = async (data: {
   current_password: string;
   new_password: string;
+  confirm_password: string;
+  revoke_other_sessions?: boolean;
 }): Promise<void> => {
   const res = await apiClient.post(`${URL}/change-password`, data);
   if (!res.ok) {

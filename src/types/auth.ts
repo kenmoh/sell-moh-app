@@ -49,11 +49,38 @@ export interface Employee {
   store_id: string | null;
   last_login_at: string | null;
   created_at: string | null;
+  /** True when the employee was removed. Removed employees keep their row. */
+  deleted: boolean;
+  /** When the employee was removed, if they were. */
+  deleted_at: string | null;
 }
 
 export interface EmployeeResponse {
   message: string;
   data: Employee[];
+}
+
+/** Fields accepted by PATCH /auth/employees/{id}. */
+export interface UpdateEmployee {
+  email?: string;
+  full_name?: string;
+  phone?: string | null;
+  roles?: string[];
+  /** Explicit null clears the store assignment. */
+  store_id?: string | null;
+}
+
+/** Single-employee payload returned by create/update. */
+export interface EmployeeMutationResponse {
+  message: string;
+  data: {
+    id: string;
+    email: string;
+    full_name: string | null;
+    phone: string | null;
+    roles: string[];
+    store_id: string | null;
+  };
 }
 
 interface RoleResponse {

@@ -1,4 +1,8 @@
-import { fetchProducts, fetchTenantCategories } from "@/api/inventory";
+import {
+  fetchProducts,
+  fetchTenantCategories,
+  restoreProduct,
+} from "@/api/inventory";
 import AdjustStockSheet from "@/components/adjust-stock-sheet";
 import InventoryCard, {
   InventoryItem,
@@ -8,10 +12,16 @@ import Pill from "@/components/pill";
 import SearchInput from "@/components/search-input";
 import StoreSwitcher from "@/components/store-switcher";
 import { ColorPalette, Colors } from "@/constants/theme";
+import { useToast } from "@/hooks/use-toast";
 import { useActiveStore } from "@/lib/store-context";
 import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -331,6 +341,32 @@ const InventoryScreen = () => {
     [productsData],
   );
 
+  // Removed products are kept out of the list above and shown in their own
+  // section at the bottom. They keep their quantity, so restoring one puts
+  // it back with the count it had.
+  const { data: removedProducts } = useQuery({
+    queryKey: ["products", "removed", activeStoreId],
+    queryFn: () =>
+      fetchProducts(activeStoreId, {
+        page: 1,
+        page_size: 50,
+        include_deleted: true,
+      }),
+    enabled: !!activeStoreId,
+  });
+
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: (productId: string) => restoreProduct(activeStoreId, productId),
+    onSuccess: () => {
+      toast.success("Product restored");
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+    onError: (error: Error) =>
+      toast.error("Could not restore product", error.message),
+  });
+
   const totalFromServer = productsData?.pages?.[0]?.total ?? 0;
 
   const mappedProducts: InventoryItem[] = useMemo(
@@ -488,12 +524,66 @@ const InventoryScreen = () => {
           );
         }}
         ListFooterComponent={
-          isFetchingNextPage ? (
-            <ActivityIndicator
-              color={colors.buttonPrimary}
-              style={{ paddingVertical: 20 }}
-            />
-          ) : undefined
+          <View style={{ paddingTop: 24, gap: 10 }}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+              REMOVED PRODUCTS
+            </Text>
+            {(removedProducts?.data ?? []).length === 0 ? (
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+                Nothing has been removed from this store.
+              </Text>
+            ) : (
+              (removedProducts?.data ?? []).map((product) => (
+                <View
+                  key={product.id}
+                  style={[
+                    styles.removedRow,
+                    { backgroundColor: colors.card },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[styles.removedName, { color: colors.text }]}
+                    >
+                      {product.name}
+                    </Text>
+                    <Text
+                      style={[styles.removedMeta, { color: colors.textSecondary }]}
+                    >
+                      {product.deleted_at
+                        ? `Removed ${new Date(product.deleted_at).toLocaleDateString()}`
+                        : "Removed"}
+                    </Text>
+                  </View>
+                  <Pressable
+                    style={[
+                      styles.restoreButton,
+                      { borderColor: colors.backgroundElement },
+                    ]}
+                    disabled={restore.isPending}
+                    onPress={() => restore.mutate(product.id)}
+                  >
+                    <Lucide
+                      name="rotate-ccw"
+                      size={14}
+                      color={colors.textSecondary}
+                    />
+                    <Text
+                      style={[styles.restoreText, { color: colors.textSecondary }]}
+                    >
+                      Restore
+                    </Text>
+                  </Pressable>
+                </View>
+              ))
+            )}
+            {isFetchingNextPage && (
+              <ActivityIndicator
+                color={colors.buttonPrimary}
+                style={{ paddingVertical: 20 }}
+              />
+            )}
+          </View>
         }
         ListEmptyComponent={
           isPending ? (
@@ -624,4 +714,30 @@ const styles = StyleSheet.create({
   },
   pillText: { fontSize: 14, fontWeight: "600" },
   emptyText: { fontSize: 14, textAlign: "center", paddingVertical: 20 },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  removedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 12,
+    padding: 12,
+    opacity: 0.8,
+  },
+  removedName: { fontSize: 15, fontWeight: "600" },
+  removedMeta: { fontSize: 12 },
+  restoreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  restoreText: { fontSize: 13, fontWeight: "600" },
 });

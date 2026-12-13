@@ -137,6 +137,7 @@ export const fetchProducts = async (
     query.append("low_stock", String(params.low_stock));
   if (params.category) query.append("category", params.category);
   if (params.search) query.append("search", params.search);
+  if (params.include_deleted) query.append("include_deleted", "true");
 
   const qs = query.toString();
   const url = `${INVENTORY_URL}/${storeId}/products${qs ? `?${qs}` : ""}`;
@@ -209,9 +210,29 @@ export const updateStoreProduct = async (
   return res.data?.data;
 };
 
-export const deleteProduct = async (id: string) => {
+/**
+ * Remove a product from one store.
+ *
+ * The removal is scoped to the store: the catalog product and every other
+ * store of the tenant keep it. The quantity is kept on the stock row, so
+ * `restoreProduct` brings it back with the count it had.
+ */
+export const deleteProduct = async (storeId: string, id: string) => {
   const res = await apiClient.delete<DataMessageResponse>(
-    `${INVENTORY_URL}/products/${id}`,
+    `${INVENTORY_URL}/${storeId}/products/${id}`,
+  );
+
+  if (!res.ok) {
+    throw new Error(getErrorMessage(res));
+  }
+
+  return res.data!;
+};
+
+/** Bring a removed product back into this store with the quantity it had. */
+export const restoreProduct = async (storeId: string, id: string) => {
+  const res = await apiClient.post<DataMessageResponse>(
+    `${INVENTORY_URL}/${storeId}/products/${id}/restore`,
   );
 
   if (!res.ok) {

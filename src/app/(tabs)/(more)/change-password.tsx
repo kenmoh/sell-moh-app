@@ -53,6 +53,7 @@ export default function ChangePasswordScreen() {
       await changePassword({
         current_password: result.data.current_password,
         new_password: result.data.new_password,
+        confirm_password: result.data.confirm_password,
       });
       toast.success("Success", "Password changed");
       router.back();

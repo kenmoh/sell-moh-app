@@ -298,7 +298,7 @@ const TenantActivityLogs = () => {
   // employee_id -> display name so tiles say who did it, not an id
   const { data: employees } = useQuery({
     queryKey: ["employees"],
-    queryFn: getEmployees,
+    queryFn: () => getEmployees(),
   });
   const nameById = new Map<string, string>(
     (employees ?? []).map((e: Employee) => [e.id, e.full_name ?? e.email]),
