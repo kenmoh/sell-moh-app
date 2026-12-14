@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -346,6 +347,14 @@ export const CartItemRow = ({
         </TouchableOpacity>
       </View>
 
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.itemBottomScroll}
+        contentContainerStyle={styles.itemBottomScrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.itemBottomRow}>
         <View style={styles.stepperContainer}>
           <TouchableOpacity
@@ -401,12 +410,16 @@ export const CartItemRow = ({
           />
         </View>
 
-        <Text style={[styles.itemTotalPrice, { color: colors.text }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.itemTotalPrice, { color: colors.text }]}
+        >
           {activeSymbol()}{effectivePrice.toLocaleString()}{" "}
           {item.quantity > 1 && `× ${item.quantity}`}{" "}
           = {activeSymbol()}{(effectivePrice * item.quantity).toLocaleString()}
         </Text>
-      </View>
+        </View>
+      </ScrollView>
     </View>
   );
 };
@@ -1886,11 +1899,19 @@ const styles = StyleSheet.create({
   removeItemBtn: {
     padding: 4,
   },
+  itemBottomScroll: {
+    width: "100%",
+  },
+  itemBottomScrollContent: {
+    minWidth: "100%",
+  },
   itemBottomRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingTop: 4,
+    minWidth: "100%",
+    gap: 12,
   },
   stepperContainer: {
     flexDirection: "row",
@@ -1913,6 +1934,7 @@ const styles = StyleSheet.create({
   itemTotalPrice: {
     fontSize: 15,
     fontWeight: "700",
+    flexShrink: 0,
   },
 
   /* Payment Section */
