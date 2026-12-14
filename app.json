@@ -8,8 +8,11 @@
     "scheme": "storeflow",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.kenmoh.sellmoh",
       "icon": "./assets/images/icon-iphone.png",
-      "infoPlist": {}
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {

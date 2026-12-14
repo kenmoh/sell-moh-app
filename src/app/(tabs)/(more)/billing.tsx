@@ -5,6 +5,7 @@ import {
   fetchBillableTransactions,
   fetchFeeTiers,
   fetchInvoices,
+  fetchPendingPayments,
   fetchPublicPlans,
   fetchSubscription,
   fetchUpgradeQuote,
@@ -13,6 +14,7 @@ import {
   payUpgrade,
   setAutoDebit,
   type BillingInvoice,
+  type PendingBillingPayment,
 } from "@/api/billing";
 import { Button } from "@/components/button";
 import AppTextInput from "@/components/text-input";
@@ -24,11 +26,13 @@ import { Host, Switch } from "@expo/ui";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -52,6 +56,17 @@ function fmtDate(value: string | null | undefined): string {
     day: "numeric",
     year: "numeric",
   });
+}
+
+function pendingPaymentLabel(type: PendingBillingPayment["type"]): string {
+  switch (type) {
+    case "plan_upgrade":
+      return "Subscription plan upgrade";
+    case "billing_settlement":
+      return "Transaction debt settlement";
+    case "wallet_funding":
+      return "Wallet funding";
+  }
 }
 
 const BillingScreen = () => {
@@ -97,8 +112,44 @@ const BillingScreen = () => {
     queryFn: fetchBillableTransactions,
   });
 
+  const {
+    data: pendingPayments,
+    isPending: pendingPaymentsPending,
+    isError: pendingPaymentsError,
+    refetch: refetchPendingPayments,
+  } = useQuery({
+    queryKey: ["billing-pending-payments"],
+    queryFn: fetchPendingPayments,
+    refetchInterval: 10_000,
+  });
+
   const queryClient = useQueryClient();
   const toast = useToast();
+
+  useEffect(() => {
+    let previousState = AppState.currentState;
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (
+        (previousState === "background" || previousState === "inactive") &&
+        nextState === "active"
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ["billing-pending-payments"],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["billing-subscription"],
+        });
+        void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
+        void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+        void queryClient.invalidateQueries({
+          queryKey: ["billing-wallet-transactions"],
+        });
+      }
+      previousState = nextState;
+    });
+
+    return () => subscription.remove();
+  }, [queryClient]);
 
   const { data: feeTiers } = useQuery({
     queryKey: ["pricing-fee-tiers"],
@@ -124,6 +175,9 @@ const BillingScreen = () => {
   const fundMutation = useMutation({
     mutationFn: (amount: number) => createWalletFundingLink({ amount }),
     onSuccess: (result) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-pending-payments"],
+      });
       void Linking.openURL(result.link);
     },
     onError: (error: any) =>
@@ -134,6 +188,9 @@ const BillingScreen = () => {
     mutationFn: createBillingSettleLink,
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-pending-payments"],
+      });
       void Linking.openURL(result.link);
     },
     onError: (error: any) =>
@@ -154,6 +211,7 @@ const BillingScreen = () => {
 
   const [selectedPlan, setSelectedPlan] = useState("");
   const [fundAmount, setFundAmount] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [upgradeInterval, setUpgradeInterval] = useState<"monthly" | "annual">(
     "monthly",
   );
@@ -172,6 +230,9 @@ const BillingScreen = () => {
         queryKey: ["billing-subscription"],
       });
       void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-pending-payments"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["billing-limits"] });
       if (result.status === "pending" && result.link) {
         void Linking.openURL(result.link);
@@ -204,6 +265,7 @@ const BillingScreen = () => {
 
   const invList = invoices ?? [];
   const walletList = walletTxns ?? [];
+  const pendingPaymentList = pendingPayments ?? [];
   const latestWalletTransactions = [...walletList]
     .sort(
       (a, b) =>
@@ -260,16 +322,45 @@ const BillingScreen = () => {
     [],
   );
 
+  const refreshBillingQueries = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["billing-pending-payments"],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["billing-subscription"] }),
+      queryClient.invalidateQueries({ queryKey: ["billing-public-plans"] }),
+      queryClient.invalidateQueries({ queryKey: ["billing-invoices"] }),
+      queryClient.invalidateQueries({ queryKey: ["billing-wallet"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["billing-wallet-transactions"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["billing-billable-transactions"],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["pricing-fee-tiers"] }),
+      queryClient.invalidateQueries({ queryKey: ["upgrade-quote"] }),
+    ]);
+
   const retry = () => {
-    void queryClient.invalidateQueries({ queryKey: ["billing-subscription"] });
-    void queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
-    void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
-    void queryClient.invalidateQueries({
-      queryKey: ["billing-wallet-transactions"],
-    });
-    void queryClient.invalidateQueries({
-      queryKey: ["billing-billable-transactions"],
-    });
+    void refreshBillingQueries();
+  };
+
+  const onRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBillingQueries();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const continuePendingPayment = async (payment: PendingBillingPayment) => {
+    if (!payment.checkout_url) return;
+    try {
+      await Linking.openURL(payment.checkout_url);
+    } catch {
+      toast.error("Couldn't open payment", "Please try again.");
+    }
   };
 
   if (subError || invError || walletError || txnsError || billablesError) {
@@ -331,6 +422,14 @@ const BillingScreen = () => {
         paddingHorizontal: 10,
         paddingBottom: insets.bottom + 24,
       }}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => void onRefresh()}
+          tintColor={colors.buttonPrimary}
+          colors={[colors.buttonPrimary]}
+        />
+      }
     >
       <Stack.Screen
         options={{
@@ -384,10 +483,10 @@ const BillingScreen = () => {
           {canPay && (
             <Pressable
               onPress={() => linkMutation.mutate()}
-              style={[styles.linkRow, { marginTop: 6 }]}
+              style={[styles.linkRow, { marginTop: 12 }]}
             >
-              <Lucide name="alert-circle" size={14} color="#DC2626" />
-              <Text style={[styles.linkText, { color: "#DC2626" }]}>
+              <Lucide name="alert-circle" size={14} color="#f13636" />
+              <Text style={[styles.linkText, { color: "#f13636" }]}>
                 {linkMutation.isPending
                   ? "Creating link…"
                   : "Pay Transaction Debt"}
@@ -453,6 +552,148 @@ const BillingScreen = () => {
             subscription invoice(s)
           </Text>
         </View>
+      </View>
+
+      {/* Pending Payments */}
+      <View
+        style={[
+          styles.section,
+          { backgroundColor: colors.card, paddingHorizontal: 12 },
+        ]}
+      >
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: colors.text }]}
+        >
+          Pending Payments
+        </Text>
+        <Text style={[styles.sectionSub, { color: colors.textSecondary }]}>
+          We check for updates automatically and when you return to the app.
+        </Text>
+        {pendingPaymentsPending && pendingPaymentList.length === 0 ? (
+          <View
+            style={[
+              styles.emptyCard,
+              {
+                backgroundColor: colors.backgroundElement,
+                alignItems: "center",
+                gap: 8,
+              },
+            ]}
+          >
+            <ActivityIndicator color={colors.buttonPrimary} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Checking for pending payments…
+            </Text>
+          </View>
+        ) : pendingPaymentsError ? (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: colors.backgroundElement, gap: 8 },
+            ]}
+          >
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Couldn&apos;t load pending payments.
+            </Text>
+            <Button
+              title="Retry"
+              size="sm"
+              onPress={() => void refetchPendingPayments()}
+            />
+          </View>
+        ) : pendingPaymentList.length === 0 ? (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: colors.backgroundElement },
+            ]}
+          >
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              No pending payments. New checkout links will appear here until
+              they are confirmed.
+            </Text>
+          </View>
+        ) : (
+          pendingPaymentList.map((payment) => (
+            <View
+              key={payment.id}
+              style={[
+                styles.invCard,
+                {
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  backgroundColor: colors.backgroundElement,
+                  gap: 8,
+                },
+              ]}
+            >
+              <View style={styles.invRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.invNumber, { color: colors.text }]}
+                  >
+                    {pendingPaymentLabel(payment.type)}
+                  </Text>
+                  <Text style={styles.invMeta}>
+                    {payment.provider === "paystack"
+                      ? "Paystack"
+                      : "Flutterwave"}
+                    {" · "}
+                    {fmtDate(payment.created_at)}
+                  </Text>
+                </View>
+                <Text style={[styles.invTotal, { color: colors.text }]}>
+                  {formatMoney(payment.amount, payment.currency, {
+                    decimals: 2,
+                  })}
+                </Text>
+              </View>
+              <View style={styles.linkRow}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.invMeta,
+                    { color: colors.textSecondary, flex: 1 },
+                  ]}
+                >
+                  Ref: {payment.reference}
+                </Text>
+                <View
+                  style={[
+                    styles.badge,
+                    { backgroundColor: colors.backgroundSelected },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: colors.textSecondary,
+                      fontSize: 10,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Pending
+                  </Text>
+                </View>
+              </View>
+              {payment.checkout_url ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Continue ${pendingPaymentLabel(payment.type)} payment`}
+                  onPress={() => void continuePendingPayment(payment)}
+                  style={styles.button}
+                >
+                  <Text style={styles.buttonText}>Continue payment</Text>
+                </Pressable>
+              ) : (
+                <Text style={[styles.invMeta, { color: colors.textSecondary }]}>
+                  Checkout link unavailable
+                </Text>
+              )}
+            </View>
+          ))
+        )}
       </View>
 
       {/* Plan Change / Upgrade */}
@@ -683,7 +924,7 @@ const BillingScreen = () => {
       </View>
 
       {/* Invoices */}
-      <View style={styles.section}>
+      <View style={[styles.section, { paddingHorizontal: 12 }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Invoices
         </Text>
@@ -738,7 +979,7 @@ const BillingScreen = () => {
       </View>
 
       {/* Transaction Fees */}
-      <View style={styles.section}>
+      <View style={[styles.section, { paddingHorizontal: 12 }]}>
         {billableList.length > 0 && (
           <View
             style={[
@@ -962,7 +1203,7 @@ const BillingScreen = () => {
       )}
 
       {/* Wallet Transactions */}
-      <View style={styles.section}>
+      <View style={[styles.section, { paddingHorizontal: 12 }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Wallet Transactions
         </Text>

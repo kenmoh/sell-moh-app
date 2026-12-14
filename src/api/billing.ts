@@ -131,6 +131,18 @@ export interface WalletFundLinkResponse {
   tx_ref: string;
 }
 
+export interface PendingBillingPayment {
+  id: string;
+  type: "plan_upgrade" | "billing_settlement" | "wallet_funding";
+  provider: "paystack" | "flutterwave";
+  amount: number;
+  currency: string;
+  status: "pending";
+  reference: string;
+  checkout_url: string | null;
+  created_at: string;
+}
+
 export const formatCurrency = (n: number, code?: string | null) =>
   formatMoney(n, code, { decimals: 2 });
 
@@ -178,6 +190,14 @@ export async function fetchWalletTransactions() {
   );
   if (!res.ok) throw new Error("Failed to load wallet transactions");
   return unwrap<WalletTransaction[]>(res.data) ?? [];
+}
+
+export async function fetchPendingPayments() {
+  const res = await apiClient.get<PendingBillingPayment[]>(
+    `${URL}/pending-payments`,
+  );
+  if (!res.ok) throw new Error("Failed to load pending payments");
+  return unwrap<PendingBillingPayment[]>(res.data) ?? [];
 }
 
 export async function fundWallet(data: WalletFundRequest) {
