@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const statusConfig: Record<string, { color: string; bg: string }> = {
   draft: { color: "#6B7280", bg: "rgba(107, 114, 128, 0.12)" },
   pending: { color: "#D97706", bg: "rgba(217, 119, 6, 0.12)" },
+  payment_pending: { color: "#D97706", bg: "rgba(217, 119, 6, 0.12)" },
   paid: { color: "#059669", bg: "rgba(5, 150, 105, 0.12)" },
   void: { color: "#DC2626", bg: "rgba(220, 38, 38, 0.12)" },
   sent: { color: "#2563EB", bg: "rgba(37, 99, 235, 0.12)" },
@@ -100,7 +101,7 @@ function getActions(docType: string, currentStatus: string): ActionDef[] {
           status: "paid",
           variant: "primary",
         });
-      if (!["paid", "void", "overdue"].includes(currentStatus))
+      if (!["paid", "payment_pending", "void", "overdue"].includes(currentStatus))
         actions.push({
           label: "Void Document",
           icon: "x-circle",
@@ -175,6 +176,7 @@ function getActions(docType: string, currentStatus: string): ActionDef[] {
 const newStatusLabel = (status: string): string => {
   const labels: Record<string, string> = {
     sent: "issued",
+    payment_pending: "Payment processing",
     paid: "paid",
     void: "void",
     issued: "issued",
@@ -205,13 +207,25 @@ const DocumentDetailScreen = () => {
 
   const statusMutation = useMutation({
     mutationFn: (newStatus: string) => updateDocumentStatus(id!, newStatus),
-    onSuccess: (_data, newStatus) => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ["document", id] });
       queryClient.invalidateQueries({ queryKey: ["documents"] });
-      toast.success(
-        "Status updated",
-        `This document is now ${newStatusLabel(newStatus)}.`,
-      );
+      const updatedStatus = (
+        response as { data?: { status?: string } } | undefined
+      )?.data?.status;
+      if (updatedStatus === "payment_pending") {
+        toast.success(
+          "Payment processing",
+          "Your payment is being processed. This invoice will show as paid once settlement completes.",
+        );
+      } else if (updatedStatus) {
+        toast.success(
+          "Status updated",
+          `This document is now ${newStatusLabel(updatedStatus)}.`,
+        );
+      } else {
+        toast.success("Status updated", "The document status was updated.");
+      }
     },
     onError: (e: Error) => {
       toast.error("Couldn't update status", e.message);
@@ -300,7 +314,10 @@ const DocumentDetailScreen = () => {
 
   const type = typeConfig[doc.doc_type];
   const displayStatus = newStatusLabel(doc.status);
-  const status = statusConfig[displayStatus] || statusConfig.draft;
+  const status =
+    statusConfig[displayStatus] ||
+    statusConfig[doc.status] ||
+    statusConfig.draft;
   const isPending = statusMutation.isPending || convertMutation.isPending;
   const isActionPending = (action: ActionDef) =>
     action.status === "__convert__"
@@ -424,6 +441,48 @@ const DocumentDetailScreen = () => {
             </Text>
           </View>
         </View>
+
+        {doc.doc_type === "receipt" &&
+          doc.source_invoice_id &&
+          (doc.invoice_number || doc.payment_date) && (
+            <View
+              style={[
+                styles.section,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: isDark ? colors.backgroundElement : "#eef0f4",
+                },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Payment details
+              </Text>
+              {doc.invoice_number && (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+                    Invoice reference
+                  </Text>
+                  <Text style={[styles.summaryValue, { color: colors.text }]}>
+                    {doc.invoice_number}
+                  </Text>
+                </View>
+              )}
+              {doc.payment_date && (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
+                    Payment date
+                  </Text>
+                  <Text style={[styles.summaryValue, { color: colors.text }]}>
+                    {new Date(doc.payment_date).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
 
         {/* Items */}
         <View

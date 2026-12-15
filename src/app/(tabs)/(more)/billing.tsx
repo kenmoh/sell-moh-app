@@ -12,6 +12,7 @@ import {
   fetchWallet,
   fetchWalletTransactions,
   payUpgrade,
+  settleDebtFromWallet,
   setAutoDebit,
   type BillingInvoice,
   type PendingBillingPayment,
@@ -195,6 +196,30 @@ const BillingScreen = () => {
     },
     onError: (error: any) =>
       toast.error("Couldn't create payment link", error?.message),
+  });
+
+  const debtSettlementMutation = useMutation({
+    mutationFn: settleDebtFromWallet,
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-subscription"],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["billing-wallet"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["billing-wallet-transactions"],
+      });
+      const remainingDebt = Number(result.remaining_debt);
+      toast.success(
+        remainingDebt > 0
+          ? "Wallet payment applied"
+          : "Transaction debt cleared",
+        remainingDebt > 0
+          ? `${fmt(result.amount_paid)} paid, ${fmt(remainingDebt)} remains`
+          : `${fmt(result.amount_paid)} paid from wallet`,
+      );
+    },
+    onError: (error: any) =>
+      toast.error("Couldn't pay transaction debt", error?.message),
   });
 
   const autoDebitMutation = useMutation({
@@ -493,6 +518,29 @@ const BillingScreen = () => {
               </Text>
             </Pressable>
           )}
+          {canPay && Number(wallet?.balance ?? 0) > 0 && (
+            <View style={{ marginTop: 8, gap: 4 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pay transaction debt from wallet"
+                disabled={debtSettlementMutation.isPending}
+                onPress={() => debtSettlementMutation.mutate()}
+                style={[
+                  styles.button,
+                  debtSettlementMutation.isPending && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.buttonText}>
+                  {debtSettlementMutation.isPending
+                    ? "Applying wallet balance…"
+                    : "Pay debt from wallet"}
+                </Text>
+              </Pressable>
+              <Text style={styles.meta}>
+                Up to {fmt(Math.min(Number(wallet?.balance ?? 0), Number(pendingBalance)))} will be applied. Any remaining debt stays due.
+              </Text>
+            </View>
+          )}
         </View>
 
         <View
@@ -525,7 +573,12 @@ const BillingScreen = () => {
             Transaction fees still apply to sales. Wallet funds pay fees first;
             unpaid fees add to transaction debt up to its cap.
           </Text>
-          <View style={[styles.linkRow, { marginTop: 8 }]}>
+          <View
+            style={[
+              styles.linkRow,
+              { marginTop: 8, gap: 0, justifyContent: "space-between" },
+            ]}
+          >
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
               Auto debit
             </Text>

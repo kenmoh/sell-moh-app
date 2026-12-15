@@ -49,6 +49,7 @@ const DOCUMENTS_PAGE_SIZE = 20;
 const statusConfig: Record<string, { color: string; bg: string }> = {
   draft: { color: "#6B7280", bg: "rgba(107, 114, 128, 0.12)" },
   pending: { color: "#D97706", bg: "rgba(217, 119, 6, 0.12)" },
+  payment_pending: { color: "#D97706", bg: "rgba(217, 119, 6, 0.12)" },
   paid: { color: "#059669", bg: "rgba(5, 150, 105, 0.12)" },
   voided: { color: "#DC2626", bg: "rgba(220, 38, 38, 0.12)" },
   sent: { color: "#2563EB", bg: "rgba(37, 99, 235, 0.12)" },
@@ -77,6 +78,8 @@ const typeConfig: Record<
 };
 
 const formatCurrency = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
+const statusLabel = (status: string) =>
+  status === "payment_pending" ? "Payment processing" : status;
 
 const DocumentListScreen = () => {
   const insets = useSafeAreaInsets();
@@ -249,7 +252,7 @@ const DocumentListScreen = () => {
               style={[styles.statusDot, { backgroundColor: status.color }]}
             />
             <Text style={[styles.statusText, { color: status.color }]}>
-              {item.status}
+              {statusLabel(item.status)}
             </Text>
           </View>
         </View>

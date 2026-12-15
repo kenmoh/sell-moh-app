@@ -71,6 +71,9 @@ export interface Document {
   item_count: number;
   due_date: string | null;
   store_id: string | null;
+  source_invoice_id?: string | null;
+  invoice_number?: string | null;
+  payment_date?: string | null;
   items: DocumentItem[];
   created_at: string;
 }

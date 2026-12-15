@@ -143,6 +143,13 @@ export interface PendingBillingPayment {
   created_at: string;
 }
 
+export interface WalletDebtSettlementResult {
+  amount_paid: number | string;
+  remaining_debt: number | string;
+  wallet_balance: number | string;
+  currency: string;
+}
+
 export const formatCurrency = (n: number, code?: string | null) =>
   formatMoney(n, code, { decimals: 2 });
 
@@ -237,6 +244,14 @@ export async function createBillingSettleLink() {
   }>(`${URL}/wallet/settle-link`);
   if (!res.ok) fail(res, "Failed to create settlement link");
   return res.data?.data!;
+}
+
+export async function settleDebtFromWallet(): Promise<WalletDebtSettlementResult> {
+  const res = await apiClient.post<WalletDebtSettlementResult>(
+    `${URL}/wallet/settle-debt`,
+  );
+  if (!res.ok) fail(res, "Failed to pay transaction debt from wallet");
+  return unwrap<WalletDebtSettlementResult>(res.data);
 }
 
 // ── Plan limits & quotas ───────────────────────────────────────────────────
