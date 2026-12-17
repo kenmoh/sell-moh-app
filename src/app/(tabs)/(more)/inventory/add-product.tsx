@@ -63,6 +63,8 @@ const AddProduct = () => {
     id?: string;
     name?: string;
     sku?: string;
+    description?: string;
+    unit?: string;
     category_id?: string;
     selling_price?: string;
     cost_price?: string;
@@ -77,10 +79,10 @@ const AddProduct = () => {
   const isEditing = Boolean(params.id);
 
   const [name, setName] = useState(params.name ?? "");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(params.description ?? "");
   const [costPrice, setCostPrice] = useState(params.cost_price ?? "");
   const [sellingPrice, setSellingPrice] = useState(params.selling_price ?? "");
-  const [unit, setUnit] = useState("");
+  const [unit, setUnit] = useState(params.unit ?? "");
   const [expiryDate, setExpiryDate] = useState<Date | null>(() => {
     if (!params.expiry_date) return null;
     const parsed = new Date(`${params.expiry_date.slice(0, 10)}T12:00:00`);
@@ -234,11 +236,11 @@ const AddProduct = () => {
     };
 
     if (isEditing) {
-      // The catalog PATCH takes only the fields the detail screen can know
-      // about, so anything it cannot show (description, unit, category) is
-      // left alone rather than blanked.
       updateProductMutation({
         ...shared,
+        category_id: categoryId || null,
+        description: result.data.description?.trim() || null,
+        unit: result.data.unit?.trim() || null,
         tax_ids: selectedTaxIds,
         expiry_date: expiryIso,
       });
@@ -411,7 +413,7 @@ const AddProduct = () => {
               ? "All of these are charged when the product sells. Tap one to remove it."
               : "Nothing selected, so the product sells untaxed."}
           </Text>
-          {selectedTaxIds.length > 0 ? (
+          {selectedTaxIds.length > 0 || autoCalcTax ? (
             <View style={styles.switchRow}>
               <View style={styles.switchCopy}>
                 <Text style={[styles.switchLabel, { color: colors.text }]}>

@@ -398,73 +398,73 @@ const StaffRoles = () => {
         }
         ListFooterComponent={
           <View style={{ paddingTop: 24, gap: 10 }}>
-            {/* Removed employees */}
-            <View
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
-            >
-              <Text
-                style={[styles.sectionLabel, { color: colors.textSecondary }]}
-              >
-                REMOVED EMPLOYEES
-              </Text>
-            </View>
-            {(removedEmployees ?? []).length === 0 ? (
-              <Text style={[styles.emptyState, { color: colors.textSecondary }]}>
-                Nobody has been removed.
-              </Text>
-            ) : (
-              (removedEmployees ?? []).map((employee) => (
+            {removedEmployees?.length ? (
+              <>
+                {/* Removed employees */}
                 <View
-                  key={employee.id}
-                  style={[
-                    styles.staffCard,
-                    { backgroundColor: colors.card, opacity: 0.7 },
-                  ]}
+                  style={{ flexDirection: "row", justifyContent: "space-between" }}
                 >
+                  <Text
+                    style={[styles.sectionLabel, { color: colors.textSecondary }]}
+                  >
+                    REMOVED EMPLOYEES
+                  </Text>
+                </View>
+                {removedEmployees.map((employee) => (
                   <View
+                    key={employee.id}
                     style={[
-                      styles.avatar,
-                      {
-                        backgroundColor: `${AVATAR_TINTS[tintIndex(employee.id, AVATAR_TINTS.length)]}18`,
-                      },
+                      styles.staffCard,
+                      { backgroundColor: colors.card, opacity: 0.7 },
                     ]}
                   >
-                    <Text
+                    <View
                       style={[
-                        styles.avatarText,
+                        styles.avatar,
                         {
-                          color: AVATAR_TINTS[
-                            tintIndex(employee.id, AVATAR_TINTS.length)
-                          ],
+                          backgroundColor: `${AVATAR_TINTS[tintIndex(employee.id, AVATAR_TINTS.length)]}18`,
                         },
                       ]}
                     >
-                      {initialsOf(employee.full_name, employee.email)}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.avatarText,
+                          {
+                            color: AVATAR_TINTS[
+                              tintIndex(employee.id, AVATAR_TINTS.length)
+                            ],
+                          },
+                        ]}
+                      >
+                        {initialsOf(employee.full_name, employee.email)}
+                      </Text>
+                    </View>
+                    <View style={styles.staffInfo}>
+                      <Text style={[styles.staffName, { color: colors.text }]}>
+                        {employee.full_name?.trim() || employee.email}
+                      </Text>
+                      <Text
+                        style={[styles.memberCount, { color: colors.textSecondary }]}
+                      >
+                        {employee.deleted_at
+                          ? `Removed ${new Date(employee.deleted_at).toLocaleDateString()}`
+                          : "Removed"}
+                      </Text>
+                    </View>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      leftIcon={(color) => (
+                        <Lucide name="rotate-ccw" size={14} color={color} />
+                      )}
+                      loading={restore.isPending}
+                      onPress={() => restore.mutate(employee.id)}
+                      title="Restore"
+                    />
                   </View>
-                  <View style={styles.staffInfo}>
-                    <Text style={[styles.staffName, { color: colors.text }]}>
-                      {employee.full_name?.trim() || employee.email}
-                    </Text>
-                    <Text style={[styles.memberCount, { color: colors.textSecondary }]}>
-                      {employee.deleted_at
-                        ? `Removed ${new Date(employee.deleted_at).toLocaleDateString()}`
-                        : "Removed"}
-                    </Text>
-                  </View>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    leftIcon={(color) => (
-                      <Lucide name="rotate-ccw" size={14} color={color} />
-                    )}
-                    loading={restore.isPending}
-                    onPress={() => restore.mutate(employee.id)}
-                    title="Restore"
-                  />
-                </View>
-              ))
-            )}
+                ))}
+              </>
+            ) : null}
 
             {/* Roles Label */}
             <View

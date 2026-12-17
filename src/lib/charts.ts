@@ -70,13 +70,14 @@ export function fillStockSeries(
   fromDate: string,
   toDate: string,
   items: StockSeriesPoint[],
+  currentBalance?: number,
 ): StockChartPoint[] {
   const days = eachDay(fromDate, toDate);
   if (!items.length) {
     return days.map((date) => ({
       date,
       label: shortLabel(date),
-      balance: 0,
+      balance: currentBalance ?? 0,
       qtyChange: 0,
     }));
   }
@@ -84,9 +85,12 @@ export function fillStockSeries(
   const byDate = new Map(items.map((item) => [item.date, item]));
   // Days before the first movement show the balance it started from, not 0.
   let carry = items[0].balance_before ?? items[0].balance;
-  return days.map((date) => {
+  return days.map((date, index) => {
     const hit = byDate.get(date);
     if (hit) carry = hit.balance;
+    if (index === days.length - 1 && currentBalance !== undefined) {
+      carry = currentBalance;
+    }
     return {
       date,
       label: shortLabel(date),

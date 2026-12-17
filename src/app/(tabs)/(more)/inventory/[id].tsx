@@ -153,6 +153,7 @@ const ProductDetails = () => {
     rangeFrom,
     rangeTo,
     stockSeries?.items ?? [],
+    product?.qty,
   );
   const salesBars = salesPoints.map((point) => ({
     label: point.label,
@@ -359,6 +360,8 @@ const ProductDetails = () => {
                   id: product.id,
                   name: product.name,
                   sku: product.sku ?? "",
+                  description: product.description ?? "",
+                  unit: product.unit ?? "",
                   category_id: product.category_id ?? "",
                   selling_price: String(product.selling_price),
                   // The edit form validates cost and reorder point as
@@ -672,7 +675,7 @@ const ProductDetails = () => {
                       { color: colors.textSecondary },
                     ]}
                   >
-                    {`Balance ${stockSeries.totals.balance} - ${
+                    {`Balance ${product.qty} - ${
                       stockSeries.totals.qty_change >= 0 ? "+" : ""
                     }${stockSeries.totals.qty_change} in period`}
                   </Text>

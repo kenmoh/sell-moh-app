@@ -47,6 +47,8 @@ export interface ProductResponse {
   public_id?: string;
   name: string;
   sku: string | null;
+  description?: string | null;
+  unit?: string | null;
   selling_price: number;
   cost_price: number;
   category: string | null;

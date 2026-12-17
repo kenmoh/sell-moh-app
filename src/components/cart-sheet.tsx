@@ -767,6 +767,7 @@ interface CartSummaryCardProps {
   totalItemsCount: number;
   totalPrice: number;
   discountAmount: number;
+  totalDue: number;
   couponCode: string | null;
   /** The taxes the cart's own lines carry, grouped the way a receipt shows. */
   taxBreakdown: CartTaxLine[];
@@ -777,13 +778,11 @@ export const CartSummaryCard = ({
   totalItemsCount,
   totalPrice,
   discountAmount,
+  totalDue,
   couponCode,
   taxBreakdown,
   colors,
 }: CartSummaryCardProps) => {
-  const totalTaxAmount = taxBreakdown.reduce((sum, t) => sum + t.amount, 0);
-  const finalTotal = Math.max(0, totalPrice - discountAmount) + totalTaxAmount;
-
   return (
     <View
       style={[
@@ -827,7 +826,7 @@ export const CartSummaryCard = ({
           Total Due
         </Text>
         <Text style={[styles.totalAmount, { color: colors.text }]}>
-          {activeSymbol()}{finalTotal.toLocaleString()}
+          {activeSymbol()}{totalDue.toLocaleString()}
         </Text>
       </View>
     </View>
@@ -908,6 +907,7 @@ export const CartCheckoutButton = ({
 
 interface CartPaymentSectionProps {
   totalPrice: number;
+  totalDue: number;
   totalItemsCount: number;
   discountAmount: number;
   couponCode: string | null;
@@ -937,6 +937,7 @@ interface CartPaymentSectionProps {
 
 export const CartPaymentSection = ({
   totalPrice,
+  totalDue,
   totalItemsCount,
   discountAmount,
   couponCode,
@@ -963,9 +964,6 @@ export const CartPaymentSection = ({
   onSplitEven,
   onCheckout,
 }: CartPaymentSectionProps) => {
-  const totalTax = taxBreakdown.reduce((sum, t) => sum + t.amount, 0);
-  const finalTotal = Math.max(0, totalPrice - discountAmount) + totalTax;
-
   return (
     <View style={styles.paymentSection}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>
@@ -987,7 +985,7 @@ export const CartPaymentSection = ({
           numTransfer={numTransfer}
           numCard={numCard}
           totalPaid={totalPaid}
-          totalPrice={finalTotal}
+          totalPrice={totalDue}
           isPaidValid={isPaidValid}
           remainingNeeded={remainingNeeded}
           colors={colors}
@@ -1002,13 +1000,14 @@ export const CartPaymentSection = ({
         totalItemsCount={totalItemsCount}
         totalPrice={totalPrice}
         discountAmount={discountAmount}
+        totalDue={totalDue}
         couponCode={couponCode}
         taxBreakdown={taxBreakdown}
         colors={colors}
       />
 
       <CartCheckoutButton
-        totalPrice={finalTotal}
+        totalPrice={totalDue}
         paymentMethod={paymentMethod}
         isPaidValid={isPaidValid}
         numCash={numCash}
@@ -1073,8 +1072,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       ),
     [items, discountAmount],
   );
-  const finalTotal =
-    Math.max(0, totalPrice - discountAmount) + taxResult.totalTax;
+  const finalTotal = taxResult.totalDue;
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [cashInput, setCashInput] = useState<string>("");
@@ -1662,6 +1660,7 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
               {items.length > 0 && (
                 <CartPaymentSection
                   totalPrice={totalPrice}
+                  totalDue={finalTotal}
                   totalItemsCount={totalItemsCount}
                   discountAmount={discountAmount}
                   couponCode={couponCode}

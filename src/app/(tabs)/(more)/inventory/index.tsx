@@ -354,6 +354,7 @@ const InventoryScreen = () => {
       }),
     enabled: !!activeStoreId,
   });
+  const removedProductList = removedProducts?.data ?? [];
 
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -524,58 +525,72 @@ const InventoryScreen = () => {
           );
         }}
         ListFooterComponent={
-          <View style={{ paddingTop: 24, gap: 10 }}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-              REMOVED PRODUCTS
-            </Text>
-            {(removedProducts?.data ?? []).length === 0 ? (
-              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-                Nothing has been removed from this store.
-              </Text>
-            ) : (
-              (removedProducts?.data ?? []).map((product) => (
-                <View
-                  key={product.id}
+          <View
+            style={{
+              paddingTop: removedProductList.length > 0 ? 24 : 0,
+              gap: 10,
+            }}
+          >
+            {removedProductList.length > 0 && (
+              <View style={{ paddingHorizontal: 16, gap: 10 }}>
+                <Text
                   style={[
-                    styles.removedRow,
-                    { backgroundColor: colors.card },
+                    styles.sectionLabel,
+                    { color: colors.textSecondary },
                   ]}
                 >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text
-                      style={[styles.removedName, { color: colors.text }]}
-                    >
-                      {product.name}
-                    </Text>
-                    <Text
-                      style={[styles.removedMeta, { color: colors.textSecondary }]}
-                    >
-                      {product.deleted_at
-                        ? `Removed ${new Date(product.deleted_at).toLocaleDateString()}`
-                        : "Removed"}
-                    </Text>
-                  </View>
-                  <Pressable
+                  REMOVED PRODUCTS
+                </Text>
+                {removedProductList.map((product) => (
+                  <View
+                    key={product.id}
                     style={[
-                      styles.restoreButton,
-                      { borderColor: colors.backgroundElement },
+                      styles.removedRow,
+                      { backgroundColor: colors.card },
                     ]}
-                    disabled={restore.isPending}
-                    onPress={() => restore.mutate(product.id)}
                   >
-                    <Lucide
-                      name="rotate-ccw"
-                      size={14}
-                      color={colors.textSecondary}
-                    />
-                    <Text
-                      style={[styles.restoreText, { color: colors.textSecondary }]}
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text
+                        style={[styles.removedName, { color: colors.text }]}
+                      >
+                        {product.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.removedMeta,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {product.deleted_at
+                          ? `Removed ${new Date(product.deleted_at).toLocaleDateString()}`
+                          : "Removed"}
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={[
+                        styles.restoreButton,
+                        { borderColor: colors.backgroundElement },
+                      ]}
+                      disabled={restore.isPending}
+                      onPress={() => restore.mutate(product.id)}
                     >
-                      Restore
-                    </Text>
-                  </Pressable>
-                </View>
-              ))
+                      <Lucide
+                        name="rotate-ccw"
+                        size={14}
+                        color={colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.restoreText,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        Restore
+                      </Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
             )}
             {isFetchingNextPage && (
               <ActivityIndicator
