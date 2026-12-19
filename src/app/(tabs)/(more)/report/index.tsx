@@ -41,6 +41,7 @@ const ReportsScreen = () => {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const colors = Colors[isDark ? "dark" : "light"];
+  const dividerColor = isDark ? "#282b32" : "#f0f2f5";
   const router = useRouter();
   const { activeStoreId } = useActiveStore();
   const [period, setPeriod] = useState<Period>("30");
@@ -439,7 +440,7 @@ const ReportsScreen = () => {
                     <View
                       style={[
                         styles.divider,
-                        { backgroundColor: isDark ? "#282b32" : "#f0f2f5" },
+                        { backgroundColor: dividerColor },
                       ]}
                     />
                   )}
@@ -523,7 +524,13 @@ const ReportsScreen = () => {
                   {plResult.cost_of_goods.toLocaleString()}
                 </Text>
               </View>
-              <View style={[styles.plRow, styles.plDivider]}>
+              <View
+                style={[
+                  styles.plRow,
+                  styles.plDivider,
+                  { borderTopColor: dividerColor },
+                ]}
+              >
                 <Text style={[styles.plLabelBold, { color: colors.text }]}>
                   Gross Profit
                 </Text>
@@ -541,7 +548,13 @@ const ReportsScreen = () => {
                   {plResult.expenses.toLocaleString()}
                 </Text>
               </View>
-              <View style={[styles.plRow, styles.plDivider]}>
+              <View
+                style={[
+                  styles.plRow,
+                  styles.plDivider,
+                  { borderTopColor: dividerColor },
+                ]}
+              >
                 <Text style={[styles.plLabelBold, { color: colors.text }]}>
                   Net Profit
                 </Text>
@@ -923,7 +936,6 @@ const styles = StyleSheet.create({
   },
   plDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#e5e7eb",
     paddingTop: 10,
   },
   plLabel: { fontSize: 14 },
