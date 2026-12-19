@@ -76,7 +76,8 @@ export const deleteNotifications = async (
 ): Promise<number> => {
   const res = await apiClient.delete<{ data: { deleted: number } }>(
     "/notifications",
-    { data: { notification_ids: notificationIds } } as any,
+    undefined,
+    { data: { notification_ids: notificationIds } },
   );
   if (!res.ok) {
     throw new Error(getErrorMessage(res));
