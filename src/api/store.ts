@@ -78,7 +78,7 @@ export const deleteTenantStore = async (
 };
 
 export const syncStore = async (storeId: string) => {
-  const res = await apiClient.get(`${STORE_URL}/${storeId}/sync`);
+  const res = await apiClient.post(`/inventory/${storeId}/sync`);
 
   if (!res.ok) {
     throw new Error(getErrorMessage(res));
