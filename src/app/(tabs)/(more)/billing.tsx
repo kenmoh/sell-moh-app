@@ -977,7 +977,12 @@ const BillingScreen = () => {
       </View>
 
       {/* Invoices */}
-      <View style={[styles.section, { paddingHorizontal: 12 }]}>
+      <View
+        style={[
+          styles.section,
+          { paddingHorizontal: 12, paddingVertical: 12 },
+        ]}
+      >
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Invoices
         </Text>
@@ -1032,7 +1037,12 @@ const BillingScreen = () => {
       </View>
 
       {/* Transaction Fees */}
-      <View style={[styles.section, { paddingHorizontal: 12 }]}>
+      <View
+        style={[
+          styles.section,
+          { paddingHorizontal: 12, paddingVertical: 12 },
+        ]}
+      >
         {billableList.length > 0 && (
           <View
             style={[
@@ -1256,7 +1266,12 @@ const BillingScreen = () => {
       )}
 
       {/* Wallet Transactions */}
-      <View style={[styles.section, { paddingHorizontal: 12 }]}>
+      <View
+        style={[
+          styles.section,
+          { paddingHorizontal: 12, paddingVertical: 12 },
+        ]}
+      >
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Wallet Transactions
         </Text>

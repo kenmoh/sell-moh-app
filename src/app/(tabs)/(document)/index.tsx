@@ -1,22 +1,26 @@
-import { activeSymbol } from "@/lib/currency";
 import { fetchPlanLimits } from "@/api/billing";
 import { createDocument, getDocuments } from "@/api/document";
-import { QuotaIndicator, useLimitErrorToast } from "@/components/quota-indicator";
 import AddDocumentSheet from "@/components/add-document-sheet";
 import { Button } from "@/components/button";
 import Pill from "@/components/pill";
 import PillRow from "@/components/pill-row";
+import {
+  QuotaIndicator,
+  useLimitErrorToast,
+} from "@/components/quota-indicator";
 import SearchInput from "@/components/search-input";
 import { Colors } from "@/constants/theme";
 import { useApiErrorToast } from "@/hooks/use-api-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/lib/ctx";
+import { activeSymbol } from "@/lib/currency";
 import { useActiveStore } from "@/lib/store-context";
 import {
   Document,
   DocumentCreateRequest,
   DocumentType,
 } from "@/types/document-types";
+import Add from "@expo/material-symbols/add.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import {
   useInfiniteQuery,
@@ -77,7 +81,8 @@ const typeConfig: Record<
   },
 };
 
-const formatCurrency = (n: number) => `${activeSymbol()}${n.toLocaleString("en-NG")}`;
+const formatCurrency = (n: number) =>
+  `${activeSymbol()}${n.toLocaleString("en-NG")}`;
 const statusLabel = (status: string) =>
   status === "payment_pending" ? "Payment processing" : status;
 
@@ -155,7 +160,10 @@ const DocumentListScreen = () => {
       if (/limit reached/i.test(err?.message ?? "")) {
         limitError(err.message, "Document limit reached");
       } else {
-        toast.error("Couldn't create document", err?.message ?? "Please try again");
+        toast.error(
+          "Couldn't create document",
+          err?.message ?? "Please try again",
+        );
       }
     }
   };
@@ -175,14 +183,14 @@ const DocumentListScreen = () => {
         title: "Documents",
         headerShadowVisible: false,
         headerShown: true,
-        headerRight: () => (
-          <Button
-            leftIcon={(color) => <Lucide name="plus" size={18} color={color} />}
-            onPress={() => setShowAddSheet(true)}
-            size="sm"
-            title="New"
-          />
-        ),
+        //   headerRight: () => (
+        //     <Button
+        //       leftIcon={(color) => <Lucide name="plus" size={18} color={color} />}
+        //       onPress={() => setShowAddSheet(true)}
+        //       size="sm"
+        //       title="New"
+        //     />
+        //   ),
       }}
     />
   );
@@ -288,6 +296,12 @@ const DocumentListScreen = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
+          onPress={() => setShowAddSheet(true)}
+        />
+      </Stack.Toolbar>
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}

@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -257,7 +258,15 @@ const More = () => {
           />
         )}
 
-        <LinkItem label="Help & Support" leadingIcon={"circle-question-mark"} />
+        <LinkItem
+          label="Help & Support"
+          leadingIcon="circle-question-mark"
+          onPress={() => {
+            void Linking.openURL("https://storeflow.servi-pal.com/contact").catch(
+              () => toast.error("Couldn't open Help & Support", "Please try again."),
+            );
+          }}
+        />
         <LinkItem label="Log Out" leadingIcon={"log-out"} onPress={signOut} />
       </MoreCard>
     </ScrollView>

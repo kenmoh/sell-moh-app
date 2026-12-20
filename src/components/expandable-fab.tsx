@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   Dimensions,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   useColorScheme,
@@ -257,7 +258,7 @@ const styles = StyleSheet.create({
   },
   container: {
     position: "absolute",
-    bottom: 30,
+    bottom: Platform.OS === "ios" ? 100 : 30,
     right: MARGIN,
     zIndex: 100,
     alignItems: "flex-end",

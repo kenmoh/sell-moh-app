@@ -1,31 +1,34 @@
-import { fetchProducts, fetchTenantCategories } from "@/api/inventory";
 import { fetchBusinessSettings } from "@/api/business";
 import { addToCart } from "@/api/cart";
+import { fetchProducts, fetchTenantCategories } from "@/api/inventory";
 import { Button } from "@/components/button";
 import Card from "@/components/card";
 import CartSheet from "@/components/cart-sheet";
 import DraggableCart from "@/components/draggable-cart";
 import ExpandableFAB from "@/components/expandable-fab";
-import PendingPaymentsSheet from "@/components/pending-payments-sheet";
 import NewCartSheet from "@/components/new-cart-sheet";
+import PendingPaymentsSheet from "@/components/pending-payments-sheet";
 import Pill from "@/components/pill";
 import SearchInput from "@/components/search-input";
 import StoreSwitcher from "@/components/store-switcher";
 import { ColorPalette, Colors } from "@/constants/theme";
 import useCartStore from "@/hooks/use-cart-store";
 import { useQuickCreateCart } from "@/hooks/use-quick-create-cart";
-import { usePendingPayments } from "@/hooks/usePendingPayments";
 import { useToast } from "@/hooks/use-toast";
+import { usePendingPayments } from "@/hooks/usePendingPayments";
 import { useSession } from "@/lib/ctx";
 import { useActiveStore } from "@/lib/store-context";
 import { Product } from "@/types/product-types";
 import { Lucide } from "@react-native-vector-icons/lucide";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -228,8 +231,15 @@ const POSScreen = () => {
                     ]}
                   >
                     <Lucide name="clock" size={20} color="#f59e0b" />
-                    <View style={[styles.pendingBadge, { backgroundColor: "#ef4444" }]}>
-                      <Text style={styles.pendingBadgeText}>{pendingCount}</Text>
+                    <View
+                      style={[
+                        styles.pendingBadge,
+                        { backgroundColor: "#ef4444" },
+                      ]}
+                    >
+                      <Text style={styles.pendingBadgeText}>
+                        {pendingCount}
+                      </Text>
                     </View>
                   </Pressable>
                 )}
@@ -247,19 +257,19 @@ const POSScreen = () => {
                 </Pressable>
                 {showTips &&
                   (user?.permissions ?? []).includes("tips:read") && (
-                  <Pressable
-                    onPress={() => router.push("/(tabs)/(pos)/tips")}
-                    style={[
-                      styles.scanIconButton,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: isDark ? "#282b32" : "#eef0f4",
-                      },
-                    ]}
-                  >
-                    <Lucide name="gift" size={20} color="#3b82f6" />
-                  </Pressable>
-                )}
+                    <Pressable
+                      onPress={() => router.push("/(tabs)/(pos)/tips")}
+                      style={[
+                        styles.scanIconButton,
+                        {
+                          backgroundColor: colors.card,
+                          borderColor: isDark ? "#282b32" : "#eef0f4",
+                        },
+                      ]}
+                    >
+                      <Lucide name="gift" size={20} color="#3b82f6" />
+                    </Pressable>
+                  )}
               </View>
             </View>
 
@@ -290,7 +300,9 @@ const POSScreen = () => {
                     key={cat.id}
                     label={cat.name}
                     active={cat.id === activeCategory}
-                    onPress={() => setActiveCategory(cat.id === activeCategory ? "" : cat.id)}
+                    onPress={() =>
+                      setActiveCategory(cat.id === activeCategory ? "" : cat.id)
+                    }
                     color="#3b82f6"
                   />
                 ))}
@@ -314,45 +326,45 @@ const POSScreen = () => {
           <Card
             product={item}
             cartQuantity={cartQuantities[item.id] ?? 0}
-              onPress={async () => {
-                const state = useCartStore.getState();
-                const cartId = state.activeCartId;
-                // Local (offline) carts are disabled for now. Every sale must
-                // use a server cart so checkout can price and record it.
-                if (!cartId || cartId.startsWith("local-")) {
-                  toast.action(
-                    "No Cart Active",
-                    "Create a cart first before adding products.",
-                    [
-                      {
-                        label: "Create Cart",
-                        onPress: handleCreateCartFromToast,
-                      },
-                      { label: "Dismiss", onPress: () => {} },
-                    ],
-                    "warning",
+            onPress={async () => {
+              const state = useCartStore.getState();
+              const cartId = state.activeCartId;
+              // Local (offline) carts are disabled for now. Every sale must
+              // use a server cart so checkout can price and record it.
+              if (!cartId || cartId.startsWith("local-")) {
+                toast.action(
+                  "No Cart Active",
+                  "Create a cart first before adding products.",
+                  [
+                    {
+                      label: "Create Cart",
+                      onPress: handleCreateCartFromToast,
+                    },
+                    { label: "Dismiss", onPress: () => {} },
+                  ],
+                  "warning",
+                );
+                return;
+              }
+              addToCart(cartId, { product_id: item.id })
+                .then((res) => {
+                  state.addItemToCart(
+                    cartId,
+                    {
+                      ...item,
+                      public_id: item.public_id ?? res.product_public_id,
+                    },
+                    1,
+                    res.id,
                   );
-                  return;
-                }
-                addToCart(cartId, { product_id: item.id })
-                  .then((res) => {
-                    state.addItemToCart(
-                      cartId,
-                      {
-                        ...item,
-                        public_id: item.public_id ?? res.product_public_id,
-                      },
-                      1,
-                      res.id,
-                    );
-                  })
-                  .catch((error) => {
-                    toast.error(
-                      "Couldn't add item",
-                      error?.message ?? "Please try again.",
-                    );
-                  });
-              }}
+                })
+                .catch((error) => {
+                  toast.error(
+                    "Couldn't add item",
+                    error?.message ?? "Please try again.",
+                  );
+                });
+            }}
           />
         )}
         ListFooterComponent={

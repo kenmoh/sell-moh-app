@@ -1,12 +1,12 @@
-import { activeSymbol } from "@/lib/currency";
 import { fetchStoreDetails, syncStore } from "@/api/store";
 import { Button } from "@/components/button";
 import StoreSheet from "@/components/store-sheet";
 import { Colors } from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
+import { activeSymbol } from "@/lib/currency";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -96,421 +96,476 @@ const StoreDetailScreen = () => {
 
   const listHeader = (
     <>
-        {/* Header */}
-        <View style={styles.header}>
-          <Pressable
-            style={[
-              styles.backBtn,
-              { backgroundColor: colors.backgroundElement },
-            ]}
-            onPress={() => router.back()}
+      {/* Header */}
+      <View style={styles.header}>
+        {/* <Pressable
+          style={[
+            styles.backBtn,
+            { backgroundColor: colors.backgroundElement },
+          ]}
+          onPress={() => router.back()}
+        >
+          <Lucide name="arrow-left" size={20} color={colors.text} />
+        </Pressable> */}
+        <View style={styles.headerCenter}>
+          {/* <Text
+            style={[styles.headerTitle, { color: colors.text }]}
+            numberOfLines={1}
           >
-            <Lucide name="arrow-left" size={20} color={colors.text} />
-          </Pressable>
-          <View style={styles.headerCenter}>
-            <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
-              {store.name}
-            </Text>
-            <View style={styles.headerBadges}>
-              <View
+            {store.name}
+          </Text> */}
+          <View style={styles.headerBadges}>
+            <View
+              style={[
+                styles.typeBadge,
+                {
+                  backgroundColor: store.is_warehouse
+                    ? "rgba(168,85,247,0.12)"
+                    : "rgba(59,130,246,0.12)",
+                },
+              ]}
+            >
+              <Lucide
+                name={store.is_warehouse ? "warehouse" : "store"}
+                size={12}
+                color={store.is_warehouse ? "#a855f7" : "#3b82f6"}
+              />
+              <Text
                 style={[
-                  styles.typeBadge,
+                  styles.typeBadgeText,
+                  { color: store.is_warehouse ? "#a855f7" : "#3b82f6" },
+                ]}
+              >
+                {store.is_warehouse ? "Warehouse" : "Retail"}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.statusBadge,
+                {
+                  backgroundColor:
+                    store.status === "active"
+                      ? "rgba(16,185,129,0.12)"
+                      : "rgba(239,68,68,0.12)",
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusText,
                   {
-                    backgroundColor: store.is_warehouse
-                      ? "rgba(168,85,247,0.12)"
-                      : "rgba(59,130,246,0.12)",
+                    color: store.status === "active" ? "#10b981" : "#ef4444",
                   },
                 ]}
               >
-                <Lucide
-                  name={store.is_warehouse ? "warehouse" : "store"}
-                  size={12}
-                  color={store.is_warehouse ? "#a855f7" : "#3b82f6"}
-                />
-                <Text
-                  style={[
-                    styles.typeBadgeText,
-                    { color: store.is_warehouse ? "#a855f7" : "#3b82f6" },
-                  ]}
-                >
-                  {store.is_warehouse ? "Warehouse" : "Retail"}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor:
-                      store.status === "active"
-                        ? "rgba(16,185,129,0.12)"
-                        : "rgba(239,68,68,0.12)",
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    {
-                      color: store.status === "active" ? "#10b981" : "#ef4444",
-                    },
-                  ]}
-                >
-                  {store.status}
-                </Text>
-              </View>
+                {store.status}
+              </Text>
             </View>
           </View>
-          <Pressable
+        </View>
+        {/* <Pressable
             style={[styles.editBtn, { backgroundColor: colors.backgroundElement }]}
             onPress={handleEdit}
           >
             <Lucide name="pencil" size={18} color={colors.text} />
-          </Pressable>
-        </View>
+          </Pressable> */}
+      </View>
 
-        {/* Address */}
-        {store.address && (
-          <View style={styles.addressRow}>
-            <Lucide name="map-pin" size={14} color={colors.textSecondary} />
-            <Text style={[styles.addressText, { color: colors.textSecondary }]}>
-              {store.address}
-            </Text>
-          </View>
-        )}
-
-        {/* Stats Cards */}
-        {stats && (
-          <View style={styles.statsRow}>
-            <View
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isDark ? "#282b32" : "#eef0f4",
-                },
-              ]}
-            >
-              <View style={[styles.statIcon, { backgroundColor: "rgba(16,185,129,0.12)" }]}>
-                <Lucide name="dollar-sign" size={14} color="#10b981" />
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Revenue
-              </Text>
-              <Text style={[styles.statValue, { color: "#10b981" }]}>
-                {activeSymbol()}{stats.revenue.toLocaleString()}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isDark ? "#282b32" : "#eef0f4",
-                },
-              ]}
-            >
-              <View style={[styles.statIcon, { backgroundColor: "rgba(59,130,246,0.12)" }]}>
-                <Lucide name="shopping-bag" size={14} color="#3b82f6" />
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Sales
-              </Text>
-              <Text style={[styles.statValue, { color: "#3b82f6" }]}>
-                {stats.sales_count}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.statCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isDark ? "#282b32" : "#eef0f4",
-                },
-              ]}
-            >
-              <View style={[styles.statIcon, { backgroundColor: "rgba(168,85,247,0.12)" }]}>
-                <Lucide name="trending-up" size={14} color="#a855f7" />
-              </View>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                Avg Order
-              </Text>
-              <Text style={[styles.statValue, { color: "#a855f7" }]}>
-                {activeSymbol()}{stats.avg_order_value.toLocaleString()}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Inventory Health */}
-        {stats?.inventory_health && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Inventory Health
-            </Text>
-            <View style={styles.healthRow}>
-              <View
-                style={[
-                  styles.healthStat,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: isDark ? "#282b32" : "#eef0f4",
-                  },
-                ]}
-              >
-                <Text style={[styles.healthValue, { color: colors.text }]}>
-                  {stats.inventory_health.total_products}
-                </Text>
-                <Text style={[styles.healthLabel, { color: colors.textSecondary }]}>
-                  Total
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.healthStat,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: isDark ? "#282b32" : "#eef0f4",
-                  },
-                ]}
-              >
-                <Text style={[styles.healthValue, { color: "#f59e0b" }]}>
-                  {stats.inventory_health.low_stock}
-                </Text>
-                <Text style={[styles.healthLabel, { color: colors.textSecondary }]}>
-                  Low Stock
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.healthStat,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: isDark ? "#282b32" : "#eef0f4",
-                  },
-                ]}
-              >
-                <Text style={[styles.healthValue, { color: "#ef4444" }]}>
-                  {stats.inventory_health.out_of_stock}
-                </Text>
-                <Text style={[styles.healthLabel, { color: colors.textSecondary }]}>
-                  Out of Stock
-                </Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Categories */}
-        {categories.length > 0 && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Categories ({categories.length})
-            </Text>
-            <View style={styles.chipRow}>
-              {categories.map((cat) => (
-                <View
-                  key={cat.id}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: colors.backgroundElement },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: colors.text }]}>
-                    {cat.name}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-        {/* Products */}
-        <View style={[styles.section, { marginBottom: 0 }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Products ({products.length})
+      {/* Address */}
+      {store.address && (
+        <View style={styles.addressRow}>
+          <Lucide name="map-pin" size={14} color={colors.textSecondary} />
+          <Text style={[styles.addressText, { color: colors.textSecondary }]}>
+            {store.address}
           </Text>
-          {products.length === 0 && (
+        </View>
+      )}
+
+      {/* Stats Cards */}
+      {stats && (
+        <View style={styles.statsRow}>
+          <View
+            style={[
+              styles.statCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? "#282b32" : "#eef0f4",
+              },
+            ]}
+          >
             <View
               style={[
-                styles.emptyCard,
+                styles.statIcon,
+                { backgroundColor: "rgba(16,185,129,0.12)" },
+              ]}
+            >
+              <Lucide name="dollar-sign" size={14} color="#10b981" />
+            </View>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+              Revenue
+            </Text>
+            <Text style={[styles.statValue, { color: "#10b981" }]}>
+              {activeSymbol()}
+              {stats.revenue.toLocaleString()}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? "#282b32" : "#eef0f4",
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.statIcon,
+                { backgroundColor: "rgba(59,130,246,0.12)" },
+              ]}
+            >
+              <Lucide name="shopping-bag" size={14} color="#3b82f6" />
+            </View>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+              Sales
+            </Text>
+            <Text style={[styles.statValue, { color: "#3b82f6" }]}>
+              {stats.sales_count}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? "#282b32" : "#eef0f4",
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.statIcon,
+                { backgroundColor: "rgba(168,85,247,0.12)" },
+              ]}
+            >
+              <Lucide name="trending-up" size={14} color="#a855f7" />
+            </View>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+              Avg Order
+            </Text>
+            <Text style={[styles.statValue, { color: "#a855f7" }]}>
+              {activeSymbol()}
+              {stats.avg_order_value.toLocaleString()}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* Inventory Health */}
+      {stats?.inventory_health && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Inventory Health
+          </Text>
+          <View style={styles.healthRow}>
+            <View
+              style={[
+                styles.healthStat,
                 {
                   backgroundColor: colors.card,
                   borderColor: isDark ? "#282b32" : "#eef0f4",
                 },
               ]}
             >
-              <Lucide name="package" size={24} color={colors.textSecondary} />
-              <Text style={[styles.emptyCardText, { color: colors.textSecondary }]}>
-                No products in this store yet
+              <Text style={[styles.healthValue, { color: colors.text }]}>
+                {stats.inventory_health.total_products}
               </Text>
-              {!store.is_warehouse && (
-                <Button
-                  leftIcon={(color) => (
-                    <Lucide name="refresh-cw" size={14} color={color} />
-                  )}
-                  loading={isSyncing}
-                  onPress={() => syncProducts()}
-                  size="sm"
-                  title="Sync from Warehouse"
-                />
-              )}
+              <Text
+                style={[styles.healthLabel, { color: colors.textSecondary }]}
+              >
+                Total
+              </Text>
             </View>
-          )}
+            <View
+              style={[
+                styles.healthStat,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: isDark ? "#282b32" : "#eef0f4",
+                },
+              ]}
+            >
+              <Text style={[styles.healthValue, { color: "#f59e0b" }]}>
+                {stats.inventory_health.low_stock}
+              </Text>
+              <Text
+                style={[styles.healthLabel, { color: colors.textSecondary }]}
+              >
+                Low Stock
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.healthStat,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: isDark ? "#282b32" : "#eef0f4",
+                },
+              ]}
+            >
+              <Text style={[styles.healthValue, { color: "#ef4444" }]}>
+                {stats.inventory_health.out_of_stock}
+              </Text>
+              <Text
+                style={[styles.healthLabel, { color: colors.textSecondary }]}
+              >
+                Out of Stock
+              </Text>
+            </View>
+          </View>
         </View>
+      )}
+
+      {/* Categories */}
+      {categories.length > 0 && (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Categories ({categories.length})
+          </Text>
+          <View style={styles.chipRow}>
+            {categories.map((cat) => (
+              <View
+                key={cat.id}
+                style={[
+                  styles.chip,
+                  { backgroundColor: colors.backgroundElement },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>
+                  {cat.name}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+      {/* Products */}
+      <View style={[styles.section, { marginBottom: 0 }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Products ({products.length})
+        </Text>
+        {products.length === 0 && (
+          <View
+            style={[
+              styles.emptyCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? "#282b32" : "#eef0f4",
+              },
+            ]}
+          >
+            <Lucide name="package" size={24} color={colors.textSecondary} />
+            <Text
+              style={[styles.emptyCardText, { color: colors.textSecondary }]}
+            >
+              No products in this store yet
+            </Text>
+            {!store.is_warehouse && (
+              <Button
+                leftIcon={(color) => (
+                  <Lucide name="refresh-cw" size={14} color={color} />
+                )}
+                loading={isSyncing}
+                onPress={() => syncProducts()}
+                size="sm"
+                title="Sync from Warehouse"
+              />
+            )}
+          </View>
+        )}
+      </View>
     </>
   );
 
   const renderProduct = ({ item }: { item: (typeof products)[number] }) => (
     <View style={{ paddingHorizontal: 16 }}>
-              <View
-                style={[
-                  styles.productCard,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: isDark ? "#282b32" : "#eef0f4",
-                  },
-                ]}
+      <View
+        style={[
+          styles.productCard,
+          {
+            backgroundColor: colors.card,
+            borderColor: isDark ? "#282b32" : "#eef0f4",
+          },
+        ]}
+      >
+        <View style={styles.productHeader}>
+          <View style={styles.productInfo}>
+            <Text style={[styles.productName, { color: colors.text }]}>
+              {item.name}
+            </Text>
+            {item.sku && (
+              <Text
+                style={[styles.productSku, { color: colors.textSecondary }]}
               >
-                <View style={styles.productHeader}>
-                  <View style={styles.productInfo}>
-                    <Text style={[styles.productName, { color: colors.text }]}>
-                      {item.name}
-                    </Text>
-                    {item.sku && (
-                      <Text style={[styles.productSku, { color: colors.textSecondary }]}>
-                        {item.sku}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={[styles.productPrice, { color: colors.text }]}>
-                    {activeSymbol()}{item.selling_price.toLocaleString()}
-                  </Text>
-                </View>
-                <View style={[styles.productFooter, { borderTopColor: isDark ? "#282b32" : "#eef0f4" }]}>
-                  <View style={styles.stockRow}>
-                    <View
-                      style={[
-                        styles.stockDot,
-                        {
-                          backgroundColor:
-                            item.available <= 0
-                              ? "#ef4444"
-                              : item.available < 5
-                                ? "#f59e0b"
-                                : "#10b981",
-                        },
-                      ]}
-                    />
-                    <Text style={[styles.stockText, { color: colors.textSecondary }]}>
-                      {item.available} available
-                    </Text>
-                  </View>
-                  <View style={styles.stockDetails}>
-                    <Text style={[styles.stockDetail, { color: colors.textSecondary }]}>
-                      Qty: {item.qty}
-                    </Text>
-                    {item.committed_qty > 0 && (
-                      <Text style={[styles.stockDetail, { color: "#3b82f6" }]}>
-                        Sold: {item.committed_qty}
-                      </Text>
-                    )}
-                    {item.reserved_qty > 0 && (
-                      <Text style={[styles.stockDetail, { color: "#f59e0b" }]}>
-                        Reserved: {item.reserved_qty}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </View>
+                {item.sku}
+              </Text>
+            )}
+          </View>
+          <Text style={[styles.productPrice, { color: colors.text }]}>
+            {activeSymbol()}
+            {item.selling_price.toLocaleString()}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.productFooter,
+            { borderTopColor: isDark ? "#282b32" : "#eef0f4" },
+          ]}
+        >
+          <View style={styles.stockRow}>
+            <View
+              style={[
+                styles.stockDot,
+                {
+                  backgroundColor:
+                    item.available <= 0
+                      ? "#ef4444"
+                      : item.available < 5
+                        ? "#f59e0b"
+                        : "#10b981",
+                },
+              ]}
+            />
+            <Text style={[styles.stockText, { color: colors.textSecondary }]}>
+              {item.available} available
+            </Text>
+          </View>
+          <View style={styles.stockDetails}>
+            <Text style={[styles.stockDetail, { color: colors.textSecondary }]}>
+              Qty: {item.qty}
+            </Text>
+            {item.committed_qty > 0 && (
+              <Text style={[styles.stockDetail, { color: "#3b82f6" }]}>
+                Sold: {item.committed_qty}
+              </Text>
+            )}
+            {item.reserved_qty > 0 && (
+              <Text style={[styles.stockDetail, { color: "#f59e0b" }]}>
+                Reserved: {item.reserved_qty}
+              </Text>
+            )}
+          </View>
+        </View>
+      </View>
     </View>
   );
 
   const listFooter = (
     <>
-        {/* Top Products */}
-        {stats?.top_products && stats.top_products.length > 0 && (
+      {/* Top Products */}
+      {stats?.top_products && stats.top_products.length > 0 && (
+        <View
+          style={[styles.section, { marginTop: products.length === 0 ? 0 : 8 }]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Top Products
+          </Text>
           <View
             style={[
-              styles.section,
-              { marginTop: products.length === 0 ? 0 : 8 },
+              styles.card,
+              {
+                backgroundColor: colors.card,
+                borderColor: isDark ? "#282b32" : "#eef0f4",
+              },
             ]}
           >
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Top Products
-            </Text>
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: isDark ? "#282b32" : "#eef0f4",
-                },
-              ]}
-            >
-              {stats.top_products.slice(0, 5).map((tp, idx) => (
+            {stats.top_products.slice(0, 5).map((tp, idx) => (
+              <View
+                key={tp.product_id}
+                style={[
+                  styles.topProductItem,
+                  idx < Math.min(stats.top_products.length, 5) - 1 && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: isDark ? "#282b32" : "#eef0f4",
+                  },
+                ]}
+              >
                 <View
-                  key={tp.product_id}
                   style={[
-                    styles.topProductItem,
-                    idx < Math.min(stats.top_products.length, 5) - 1 && {
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      borderBottomColor: isDark ? "#282b32" : "#eef0f4",
+                    styles.rankBadge,
+                    {
+                      backgroundColor:
+                        idx === 0
+                          ? "rgba(245,158,11,0.12)"
+                          : idx === 1
+                            ? "rgba(156,163,175,0.12)"
+                            : colors.backgroundElement,
                     },
                   ]}
                 >
-                  <View
+                  <Text
                     style={[
-                      styles.rankBadge,
+                      styles.rankText,
                       {
-                        backgroundColor:
+                        color:
                           idx === 0
-                            ? "rgba(245,158,11,0.12)"
+                            ? "#f59e0b"
                             : idx === 1
-                              ? "rgba(156,163,175,0.12)"
-                              : colors.backgroundElement,
+                              ? "#9ca3af"
+                              : colors.textSecondary,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.rankText,
-                        {
-                          color:
-                            idx === 0
-                              ? "#f59e0b"
-                              : idx === 1
-                                ? "#9ca3af"
-                                : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      #{idx + 1}
-                    </Text>
-                  </View>
-                  <View style={styles.topProductInfo}>
-                    <Text style={[styles.topProductName, { color: colors.text }]}>
-                      {tp.product_name}
-                    </Text>
-                    <Text style={[styles.topProductQty, { color: colors.textSecondary }]}>
-                      {tp.total_qty} sold
-                    </Text>
-                  </View>
-                  <Text style={[styles.topProductRevenue, { color: "#10b981" }]}>
-                    {activeSymbol()}{tp.total_revenue.toLocaleString()}
+                    #{idx + 1}
                   </Text>
                 </View>
-              ))}
-            </View>
+                <View style={styles.topProductInfo}>
+                  <Text style={[styles.topProductName, { color: colors.text }]}>
+                    {tp.product_name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.topProductQty,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {tp.total_qty} sold
+                  </Text>
+                </View>
+                <Text style={[styles.topProductRevenue, { color: "#10b981" }]}>
+                  {activeSymbol()}
+                  {tp.total_revenue.toLocaleString()}
+                </Text>
+              </View>
+            ))}
           </View>
-        )}
+        </View>
+      )}
     </>
   );
-
 
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
       edges={["top", "left", "right"]}
     >
+      <Stack.Screen
+        options={{
+          title: store.name,
+          headerShown: true,
+          headerRight: () => (
+            <Pressable
+              style={[
+                styles.editBtn,
+                { backgroundColor: colors.backgroundElement },
+              ]}
+              onPress={handleEdit}
+            >
+              <Lucide name="pencil" size={18} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
@@ -519,7 +574,12 @@ const StoreDetailScreen = () => {
         ListFooterComponent={listFooter}
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              refetch();
+            }}
+          />
         }
         style={{ flex: 1 }}
         initialNumToRender={8}
@@ -577,7 +637,7 @@ const styles = StyleSheet.create({
   editBtn: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
