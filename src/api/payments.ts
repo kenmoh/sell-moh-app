@@ -85,11 +85,10 @@ export const recordCardPayment = async (
   customerEmail: string = "",
 ): Promise<SplitPaymentResult> => {
   const res = await apiClient.post<{ data: SplitPaymentResult }>(
-    `${URL}/split`,
+    `${URL}/card`,
     {
       sale_id: saleId,
-      splits: { card: amount },
-      customer_email: customerEmail,
+      amount,
     },
   );
 

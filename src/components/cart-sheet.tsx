@@ -1286,9 +1286,10 @@ const CartSheet = ({ visible, onVisibleChange }: CartSheetProps) => {
       .map(([method]) => method);
     const paymentMethod = (methods.length > 1 ? "split" : (methods[0] ?? "cash")) as PaymentMethod;
 
-    const cashAmount = (sale.payment_methods?.cash ?? 0) as number;
-    const transferAmount = (sale.payment_methods?.transfer ?? 0) as number;
-    const cardAmount = (sale.payment_methods?.card ?? 0) as number;
+    const splitMethods = sale.payment_methods?.split as { cash?: number; transfer?: number; card?: number } | undefined;
+    const cashAmount = (splitMethods?.cash ?? sale.payment_methods?.cash ?? 0) as number;
+    const transferAmount = (splitMethods?.transfer ?? sale.payment_methods?.transfer ?? 0) as number;
+    const cardAmount = (splitMethods?.card ?? sale.payment_methods?.card ?? 0) as number;
 
     const receiptData: ReceiptData = {
       receipt_number: sale.sale_number,
