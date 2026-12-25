@@ -80,5 +80,23 @@ export const Spacing = {
   six: 64,
 } as const;
 
+export const Typography = {
+  caption: 12,
+  label: 13,
+  body: 15,
+  section: 16,
+  stat: 18,
+  title: 22,
+  captionLine: 16,
+  bodyLine: 22,
+  titleLine: 28,
+} as const;
+
+export const Radius = {
+  control: 12,
+  card: 14,
+  pill: 999,
+} as const;
+
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

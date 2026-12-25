@@ -1,5 +1,5 @@
-import { activeSymbol } from "@/lib/currency";
 import { Colors } from "@/constants/theme";
+import { activeSymbol } from "@/lib/currency";
 import DateTimePicker from "@expo/ui/community/datetime-picker";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import { useRouter } from "expo-router";
@@ -211,7 +211,7 @@ const Dashboard = () => {
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
           <View>
             <Text style={[styles.appLabel, { color: colors.textSecondary }]}>
-              StoreFlow POS
+              StoreFlow
             </Text>
             <Text style={[styles.pageTitle, { color: colors.text }]}>
               Dashboard
@@ -418,7 +418,8 @@ const Dashboard = () => {
                 Total Expenses
               </Text>
               <Text style={styles.expenseSummaryAmount}>
-                {activeSymbol()}{totalExpenses.toLocaleString()}
+                {activeSymbol()}
+                {totalExpenses.toLocaleString()}
               </Text>
             </View>
           </View>

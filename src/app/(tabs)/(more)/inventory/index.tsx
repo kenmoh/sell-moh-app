@@ -11,10 +11,17 @@ import InventoryCard, {
 import Pill from "@/components/pill";
 import SearchInput from "@/components/search-input";
 import StoreSwitcher from "@/components/store-switcher";
-import { ColorPalette, Colors } from "@/constants/theme";
+import {
+  ColorPalette,
+  Colors,
+  Radius,
+  Spacing,
+  Typography,
+} from "@/constants/theme";
 import { useToast } from "@/hooks/use-toast";
 import { useActiveStore } from "@/lib/store-context";
 import Add from "@expo/material-symbols/add.xml";
+import Upload from "@expo/material-symbols/upload_file.xml";
 import { Lucide } from "@react-native-vector-icons/lucide";
 import {
   useInfiniteQuery,
@@ -450,6 +457,11 @@ const InventoryScreen = () => {
           icon={process.env.EXPO_OS === "ios" ? "plus" : Add}
           onPress={() => router.push("/(more)/inventory/add-product")}
         />
+
+        <Stack.Toolbar.Button
+          icon={process.env.EXPO_OS === "ios" ? "arrow.up.doc" : Upload}
+          onPress={() => router.push("/(tabs)/(more)/inventory/import")}
+        />
       </Stack.Toolbar>
       <FlatList
         ref={flatListRef}
@@ -469,12 +481,6 @@ const InventoryScreen = () => {
         }}
         ListHeaderComponent={
           <View style={{ backgroundColor: colors.background }}>
-            {/* <HeaderNav
-              totalCount={totalItems}
-              colors={colors}
-              insetsTop={insets.top}
-              activeStoreId={activeStoreId}
-            /> */}
             <InventoryStats
               totalItems={totalItems}
               lowStockCount={lowStockCount}
@@ -534,10 +540,7 @@ const InventoryScreen = () => {
             {removedProductList.length > 0 && (
               <View style={{ paddingHorizontal: 16, gap: 10 }}>
                 <Text
-                  style={[
-                    styles.sectionLabel,
-                    { color: colors.textSecondary },
-                  ]}
+                  style={[styles.sectionLabel, { color: colors.textSecondary }]}
                 >
                   REMOVED PRODUCTS
                 </Text>
@@ -634,6 +637,34 @@ export default InventoryScreen;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  importActionWrapper: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.two,
+  },
+  importAction: {
+    alignItems: "center",
+    borderRadius: Radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: Spacing.two,
+    minHeight: 64,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  importActionIcon: {
+    alignItems: "center",
+    borderRadius: Radius.control,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
+  },
+  importActionCopy: { flex: 1, gap: Spacing.half },
+  importActionTitle: { fontSize: Typography.body, fontWeight: "700" },
+  importActionSubtitle: {
+    fontSize: Typography.caption,
+    lineHeight: Typography.captionLine,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",

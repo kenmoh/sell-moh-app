@@ -1,5 +1,6 @@
 import { ApiResponse, create } from "apisauce";
 import type { AxiosRequestConfig } from "axios";
+import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -65,9 +66,65 @@ async function clearSession() {
 }
 
 let onLogout: (() => void) | null = null;
+let streamRefreshPromise: Promise<string | null> | null = null;
 
 export function setLogoutHandler(handler: () => void) {
   onLogout = handler;
+}
+
+async function refreshSessionForStream(refreshToken: string): Promise<string | null> {
+  if (!streamRefreshPromise) {
+    streamRefreshPromise = (async () => {
+      try {
+        const response = await expoFetch(`${BASE_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!response.ok) return null;
+
+        const body = await response.json();
+        const tokens = body?.data?.tokens;
+        if (!tokens?.access_token || !tokens?.refresh_token) return null;
+
+        await storeSessionData(tokens.access_token, tokens.refresh_token);
+        return tokens.access_token as string;
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      streamRefreshPromise = null;
+    });
+  }
+
+  return streamRefreshPromise;
+}
+
+export async function fetchWithSession(path: string, init: RequestInit) {
+  const session = await getSessionData();
+  const send = (accessToken?: string) => {
+    const headers = new Headers(init.headers);
+    headers.set("ngrok-skip-browser-warning", "true");
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+    return expoFetch(`${BASE_URL}${path}`, { ...init, headers });
+  };
+
+  let response = await send(session?.accessToken);
+  if (response.status !== 401 || !session?.refreshToken) return response;
+
+  const accessToken = await refreshSessionForStream(session.refreshToken);
+  if (!accessToken) {
+    await clearSession();
+    onLogout?.();
+    return response;
+  }
+
+  response = await send(accessToken);
+  if (response.status === 401) {
+    await clearSession();
+    onLogout?.();
+  }
+  return response;
 }
 
 apiClient.addAsyncRequestTransform(async (request) => {

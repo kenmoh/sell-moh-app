@@ -32,6 +32,7 @@ const dynamicSegmentList = [
   ["(more)", "[storeId]"],
   ["(more)", "inventory", "[id]"],
   ["(more)", "open-carts", "[id]"],
+  ["(sales)",  "[id]"],
 ];
 
 function patternToRegex(pattern: string): RegExp {
